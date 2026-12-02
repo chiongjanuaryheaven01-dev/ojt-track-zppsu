@@ -25,6 +25,10 @@ npm test
 
 ## Accounts and access
 
+- The app seeds two shared demo accounts on startup. They use reserved `.test` email addresses, require no real email or institutional identity, and cannot change their profile or password:
+  - Student: `demo.student@ojttrack.test` / `StudentDemo2026!`
+  - Instructor (coordinator): `demo.instructor@ojttrack.test` / `InstructorDemo2026!`
+- These credentials are for demo environments only. Do not expose them on a production deployment.
 - Students can register with their student ID, course, and password. Their account is available immediately.
 - Coordinators must submit an employee ID and official designation letter. New coordinator accounts remain locked pending a manual authorization review.
 - After checking the coordinator's documents, an operator can approve the account with `npm run approve-supervisor -- coordinator@school.edu`. The command locates authorization files under `data/uploads/`.

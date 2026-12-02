@@ -371,7 +371,7 @@
               ${state.notice ? `<p class="callout" role="alert">${escapeHTML(state.notice)}</p>` : ""}
               <div class="role-switch" aria-label="Account type">
                 <button type="button" data-role="student" aria-pressed="${state.role === "student"}">Student</button>
-                <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Coordinator / supervisor</button>
+                <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Instructor / coordinator</button>
               </div>
               <form id="auth-form">
                 ${state.registering ? `
@@ -408,6 +408,7 @@
                 <button class="btn btn-block" type="submit">${state.registering ? "Create account" : "Sign in"} <span aria-hidden="true">→</span></button>
               </form>
               <p class="auth-switch">${state.registering ? "Already have an account?" : "New to OJT Track?"} <button class="text-button" type="button" data-action="toggle-register">${state.registering ? "Sign in" : "Create an account"}</button></p>
+              ${state.registering ? "" : `<div class="auth-note"><strong>Demo accounts</strong><br>Student: demo.student@ojttrack.test · StudentDemo2026!<br>Instructor: demo.instructor@ojttrack.test · InstructorDemo2026!</div>`}
               <div class="auth-note">${state.role === "supervisor" && state.registering ? "Coordinator accounts remain locked until university authorization documents are reviewed and approved." : "Your account, attendance, and OJT submissions are stored in the OJT Track database."}</div>
             </div>
           </section>
@@ -563,8 +564,7 @@
             </button>
             <div class="profile-dropdown" id="profile-dropdown" hidden>
               <div class="menu-user"><strong>${escapeHTML(state.name)}</strong><span>${state.role === "student" ? "Student" : "Coordinator / supervisor"}</span></div>
-              <button type="button" data-action="edit-profile">Edit profile</button>
-              <button type="button" data-action="change-password">Change password</button>
+              ${["demo-student", "demo-instructor"].includes(state.user.id) ? "" : `<button type="button" data-action="edit-profile">Edit profile</button><button type="button" data-action="change-password">Change password</button>`}
               <button type="button" data-action="logout">Log out</button>
             </div>
           </div>

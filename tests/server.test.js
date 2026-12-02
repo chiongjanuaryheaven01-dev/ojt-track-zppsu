@@ -10,6 +10,10 @@ const { DatabaseSync } = require("node:sqlite");
 const { createApp, createDatabase } = require("../server");
 
 const PASSWORD = "Student!Password2026";
+const DEMO_STUDENT_EMAIL = "demo.student@ojttrack.test";
+const DEMO_STUDENT_PASSWORD = "StudentDemo2026!";
+const DEMO_INSTRUCTOR_EMAIL = "demo.instructor@ojttrack.test";
+const DEMO_INSTRUCTOR_PASSWORD = "InstructorDemo2026!";
 
 async function startTestServer(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ojt-track-test-"));
@@ -90,6 +94,32 @@ async function login(baseUrl, role, identifier, password = PASSWORD) {
     body: { role, identifier, password }
   });
 }
+
+test("demo student and instructor accounts are seeded, connected, and read-only", async t => {
+  const { baseUrl } = await startTestServer(t);
+  const student = await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
+  const instructor = await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD);
+  assert.equal(student.response.status, 200);
+  assert.equal(student.payload.user.role, "student");
+  assert.equal(instructor.response.status, 200);
+  assert.equal(instructor.payload.user.role, "supervisor");
+
+  const instructorWorkspace = await request(baseUrl, "/api/bootstrap", { cookie: instructor.cookie });
+  const listedStudent = instructorWorkspace.payload.students.find(row => row.id === student.payload.user.id);
+  assert.ok(listedStudent);
+  assert.equal(listedStudent.supervisorId, instructor.payload.user.id);
+
+  assert.equal((await request(baseUrl, "/api/profile", {
+    method: "PATCH", cookie: student.cookie,
+    body: { name: "Changed Demo", email: DEMO_STUDENT_EMAIL }
+  })).response.status, 403);
+  assert.equal((await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: student.cookie,
+    body: { currentPassword: DEMO_STUDENT_PASSWORD, newPassword: "ChangedDemoPassword2026!" }
+  })).response.status, 403);
+  assert.equal((await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD)).response.status, 200);
+  assert.equal((await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD)).response.status, 200);
+});
 
 test("student accounts, sessions, and attendance persist in SQLite", async t => {
   const { baseUrl, db } = await startTestServer(t);

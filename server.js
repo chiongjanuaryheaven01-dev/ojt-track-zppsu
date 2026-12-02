@@ -13,6 +13,28 @@ const scrypt = promisify(crypto.scrypt);
 const SESSION_COOKIE = "ojt_session";
 const SESSION_DAYS = 7;
 const PASSWORD_MIN_LENGTH = 12;
+const DEMO_ACCOUNT_IDS = new Set(["demo-student", "demo-instructor"]);
+const DEMO_ACCOUNTS = [
+  {
+    id: "demo-instructor",
+    name: "Demo Instructor",
+    email: "demo.instructor@ojttrack.test",
+    password: "InstructorDemo2026!",
+    role: "supervisor",
+    employeeId: "DEMO-INSTRUCTOR",
+    position: "Instructor",
+    department: "CICS"
+  },
+  {
+    id: "demo-student",
+    name: "Demo Student",
+    email: "demo.student@ojttrack.test",
+    password: "StudentDemo2026!",
+    role: "student",
+    studentId: "DEMO-STUDENT",
+    course: "BSIT Demo"
+  }
+];
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
   "image/jpeg",
@@ -296,6 +318,21 @@ function isUniqueConstraint(error) {
 
 function createApp(options = {}) {
   const db = options.db || createDatabase(options.dbPath);
+  const insertDemoAccount = db.prepare(`
+    INSERT OR IGNORE INTO users (id, full_name, email, password_hash, password_salt, role, status,
+                                 student_id, employee_id, course, position, department, supervisor_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const account of DEMO_ACCOUNTS) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = crypto.scryptSync(account.password, salt, 64, HASH_OPTIONS).toString("hex");
+    insertDemoAccount.run(
+      account.id, account.name, account.email, hash, salt, account.role,
+      account.studentId || null, account.employeeId || null, account.course || "",
+      account.position || "", account.department || "",
+      account.id === "demo-student" ? "demo-instructor" : null, nowIso()
+    );
+  }
   const uploadDir = options.uploadDir || process.env.UPLOAD_DIR || path.join(__dirname, "data", "uploads");
   const publicDir = options.publicDir || __dirname;
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -655,6 +692,7 @@ function createApp(options = {}) {
 
   api.patch("/profile", authenticate, async (req, res, next) => {
     try {
+      if (DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account profiles cannot be changed.");
       const name = requiredText(req.body.name, "Full name", 100);
       const email = requiredText(req.body.email, "Email address", 254).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendError(res, 400, "Enter a valid email address.");
@@ -687,6 +725,7 @@ function createApp(options = {}) {
 
   api.post("/auth/change-password", authenticate, async (req, res, next) => {
     try {
+      if (DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account passwords cannot be changed.");
       const currentPassword = requiredText(req.body.currentPassword, "Current password", 128);
       const newPassword = requiredText(req.body.newPassword, "New password", 128);
       if (newPassword.length < PASSWORD_MIN_LENGTH) return sendError(res, 400, `New password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
