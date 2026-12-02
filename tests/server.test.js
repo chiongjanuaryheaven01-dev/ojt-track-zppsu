@@ -95,8 +95,13 @@ async function login(baseUrl, role, identifier, password = PASSWORD) {
   });
 }
 
+<<<<<<< HEAD
 test("demo student and instructor accounts are seeded, with student demo remaining read-only", async t => {
   const { baseUrl, db } = await startTestServer(t);
+=======
+test("demo student and instructor accounts are seeded, connected, and read-only", async t => {
+  const { baseUrl } = await startTestServer(t);
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
   const student = await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
   const instructor = await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD);
   assert.equal(student.response.status, 200);
@@ -117,6 +122,7 @@ test("demo student and instructor accounts are seeded, with student demo remaini
     method: "POST", cookie: student.cookie,
     body: { currentPassword: DEMO_STUDENT_PASSWORD, newPassword: "ChangedDemoPassword2026!" }
   })).response.status, 403);
+<<<<<<< HEAD
   const updatedInstructor = await request(baseUrl, "/api/profile", {
     method: "PATCH", cookie: instructor.cookie,
     body: { name: "Demo Coordinator Updated", email: DEMO_INSTRUCTOR_EMAIL, position: "Coordinator", department: "CICS" }
@@ -137,6 +143,10 @@ test("demo student and instructor accounts are seeded, with student demo remaini
   });
   assert.equal(mandatoryPasswordChange.response.status, 200);
   assert.equal((await login(baseUrl, "student", DEMO_STUDENT_EMAIL, "DemoStudentChanged2027!")).response.status, 200);
+=======
+  assert.equal((await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD)).response.status, 200);
+  assert.equal((await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD)).response.status, 200);
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
 });
 
 test("student accounts, sessions, and attendance persist in SQLite", async t => {

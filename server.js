@@ -13,7 +13,11 @@ const scrypt = promisify(crypto.scrypt);
 const SESSION_COOKIE = "ojt_session";
 const SESSION_DAYS = 7;
 const PASSWORD_MIN_LENGTH = 12;
+<<<<<<< HEAD
 const READ_ONLY_DEMO_ACCOUNT_IDS = new Set(["demo-student"]);
+=======
+const DEMO_ACCOUNT_IDS = new Set(["demo-student", "demo-instructor"]);
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
 const DEMO_ACCOUNTS = [
   {
     id: "demo-instructor",
@@ -755,7 +759,11 @@ function createApp(options = {}) {
 
   api.patch("/profile", authenticate, async (req, res, next) => {
     try {
+<<<<<<< HEAD
       if (READ_ONLY_DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account profiles cannot be changed.");
+=======
+      if (DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account profiles cannot be changed.");
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
       const name = requiredText(req.body.name, "Full name", 100);
       const email = requiredText(req.body.email, "Email address", 254).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendError(res, 400, "Enter a valid email address.");
@@ -788,9 +796,13 @@ function createApp(options = {}) {
 
   api.post("/auth/change-password", authenticate, async (req, res, next) => {
     try {
+<<<<<<< HEAD
       if (READ_ONLY_DEMO_ACCOUNT_IDS.has(req.user.id) && !req.user.mustChangePassword) {
         return sendError(res, 403, "Demo account passwords cannot be changed.");
       }
+=======
+      if (DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account passwords cannot be changed.");
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
       const currentPassword = requiredText(req.body.currentPassword, "Current password", 128);
       const newPassword = requiredText(req.body.newPassword, "New password", 128);
       if (newPassword.length < PASSWORD_MIN_LENGTH) return sendError(res, 400, `New password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
