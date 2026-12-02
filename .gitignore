@@ -1,0 +1,14 @@
+# macOS system metadata
+.DS_Store
+
+# Windows thumbnail cache
+Thumbs.db
+
+# Node.js dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+
+# Python cache files
+__pycache__/
