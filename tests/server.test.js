@@ -1,0 +1,259 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const { DatabaseSync } = require("node:sqlite");
+const { createApp, createDatabase } = require("../server");
+
+const PASSWORD = "Student!Password2026";
+
+async function startTestServer(t) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ojt-track-test-"));
+  const db = createDatabase(path.join(directory, "test.sqlite"));
+  const app = createApp({ db, uploadDir: path.join(directory, "uploads"), logger: { error() {} } });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    db.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+  return { app, db, baseUrl };
+}
+
+async function request(baseUrl, route, { cookie, body, form, method = "GET", origin } = {}) {
+  const headers = {};
+  if (cookie) headers.Cookie = cookie;
+  if (origin) headers.Origin = origin;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`${baseUrl}${route}`, {
+    method,
+    headers,
+    body: form || (body === undefined ? undefined : JSON.stringify(body))
+  });
+  const contentType = response.headers.get("content-type") || "";
+  const payload = response.status === 204 ? null :
+    contentType.includes("application/json") ? await response.json() : await response.text();
+  const setCookie = response.headers.get("set-cookie");
+  return {
+    response,
+    payload,
+    cookie: setCookie ? setCookie.split(";", 1)[0] : cookie
+  };
+}
+
+async function registerStudent(baseUrl, overrides = {}) {
+  return request(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: {
+      name: "Student Example",
+      email: `student-${crypto.randomUUID()}@school.edu`,
+      studentId: `ID-${crypto.randomUUID().slice(0, 8)}`,
+      course: "BSIT 4A",
+      password: PASSWORD,
+      role: "student",
+      requiredHours: "300",
+      ...overrides
+    }
+  });
+}
+
+async function registerSupervisorForm(baseUrl) {
+  const email = `supervisor-${crypto.randomUUID()}@school.edu`;
+  const form = new FormData();
+  form.set("name", "Coordinator Example");
+  form.set("email", email);
+  form.set("employeeId", `EMP-${crypto.randomUUID().slice(0, 8)}`);
+  form.set("position", "OJT Coordinator");
+  form.set("department", "CICS");
+  form.set("password", PASSWORD);
+  form.set("role", "supervisor");
+  const proof = new Blob(["%PDF-1.7\nverified test document"], { type: "application/pdf" });
+  form.append("employeeIdDocument", proof, "employee-id.pdf");
+  form.append("designationLetter", proof, "designation.pdf");
+  const result = await request(baseUrl, "/api/auth/register", { method: "POST", form });
+  return { ...result, email };
+}
+
+async function login(baseUrl, role, identifier, password = PASSWORD) {
+  return request(baseUrl, "/api/auth/login", {
+    method: "POST",
+    body: { role, identifier, password }
+  });
+}
+
+test("student accounts, sessions, and attendance persist in SQLite", async t => {
+  const { baseUrl, db } = await startTestServer(t);
+  const registered = await registerStudent(baseUrl);
+  assert.equal(registered.response.status, 201);
+  assert.match(registered.response.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(registered.response.headers.get("set-cookie"), /SameSite=Lax/);
+  assert.equal(registered.payload.user.role, "student");
+
+  const duplicateStudentId = await registerStudent(baseUrl, {
+    studentId: registered.payload.user.studentId.toLowerCase()
+  });
+  assert.equal(duplicateStudentId.response.status, 409);
+  const caseInsensitiveLogin = await login(baseUrl, "student", registered.payload.user.studentId.toLowerCase());
+  assert.equal(caseInsensitiveLogin.response.status, 200);
+  assert.equal(caseInsensitiveLogin.payload.user.id, registered.payload.user.id);
+  await request(baseUrl, "/api/auth/logout", { method: "POST", cookie: caseInsensitiveLogin.cookie });
+
+  const session = await request(baseUrl, "/api/session", { cookie: registered.cookie });
+  assert.equal(session.payload.user.email, registered.payload.user.email);
+
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  const timeIn = await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, body: { date }
+  });
+  assert.equal(timeIn.response.status, 201);
+  const startedAt = new Date(Date.now() - 60 * 60 * 1000);
+  const formattedStart = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(startedAt);
+  db.prepare("UPDATE attendance SET started_at = ?, time_in = ? WHERE id = ?")
+    .run(startedAt.toISOString(), formattedStart, timeIn.payload.id);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, body: { date }
+  })).response.status, 409);
+
+  const timeOut = await request(baseUrl, "/api/attendance/time-out", {
+    method: "POST", cookie: registered.cookie, body: { date }
+  });
+  assert.equal(timeOut.response.status, 200);
+  assert.ok(timeOut.payload.hours >= 0.99 && timeOut.payload.hours < 1.1);
+  const workspace = await request(baseUrl, "/api/bootstrap", { cookie: registered.cookie });
+  assert.equal(workspace.payload.attendance.length, 1);
+  assert.equal(workspace.payload.user.requiredHours, 300);
+  assert.equal((await request(baseUrl, "/api/announcements", { method: "POST", cookie: registered.cookie, body: { message: "no" } })).response.status, 403);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, origin: "https://untrusted.example", body: { date }
+  })).response.status, 403);
+
+  const updatedProfile = await request(baseUrl, "/api/profile", {
+    method: "PATCH", cookie: registered.cookie,
+    body: { name: "Student Updated", email: "student-updated@school.edu", course: "BSIT 4B", requiredHours: 450 }
+  });
+  assert.equal(updatedProfile.response.status, 200);
+  assert.equal(updatedProfile.payload.user.requiredHours, 450);
+  const passwordChanged = await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: registered.cookie,
+    body: { currentPassword: PASSWORD, newPassword: "Another!Password2026" }
+  });
+  assert.equal(passwordChanged.response.status, 200);
+  assert.equal((await request(baseUrl, "/api/bootstrap", { cookie: registered.cookie })).response.status, 401);
+  const signedInAgain = await login(baseUrl, "student", "student-updated@school.edu", "Another!Password2026");
+  assert.equal(signedInAgain.response.status, 200);
+  assert.equal((await request(baseUrl, "/api/bootstrap", { cookie: signedInAgain.cookie })).payload.user.name, "Student Updated");
+  await request(baseUrl, "/api/auth/logout", { method: "POST", cookie: signedInAgain.cookie });
+});
+
+test("coordinator authorization, student assignment, submissions, and reviews are role-scoped", async t => {
+  const { baseUrl, db } = await startTestServer(t);
+  const coordinator = await registerSupervisorForm(baseUrl);
+  assert.equal(coordinator.response.status, 202);
+  assert.equal(coordinator.payload.status, "pending");
+  assert.equal((await login(baseUrl, "supervisor", coordinator.email)).response.status, 403);
+
+  db.prepare("UPDATE users SET status = 'active' WHERE email = ?").run(coordinator.email);
+  const signedInCoordinator = await login(baseUrl, "supervisor", coordinator.email);
+  assert.equal(signedInCoordinator.response.status, 200);
+  const student = await registerStudent(baseUrl);
+  assert.equal(student.response.status, 201);
+
+  const beforeAssignment = await request(baseUrl, "/api/bootstrap", { cookie: signedInCoordinator.cookie });
+  const listedStudent = beforeAssignment.payload.students.find(row => row.studentId === student.payload.user.studentId);
+  assert.ok(listedStudent);
+  assert.equal(listedStudent.supervisorId, null);
+  assert.equal(beforeAssignment.payload.reviews.length, 0);
+
+  assert.equal((await request(baseUrl, `/api/students/${listedStudent.id}/assign`, {
+    method: "POST", cookie: signedInCoordinator.cookie, body: {}
+  })).response.status, 200);
+  assert.equal((await request(baseUrl, `/api/students/${listedStudent.id}`, { cookie: signedInCoordinator.cookie })).response.status, 200);
+
+  const report = await request(baseUrl, "/api/reports", {
+    method: "POST", cookie: student.cookie,
+    body: { date: "2026-12-02", task: "Reviewed the placement checklist", skills: "Communication", reflection: "Good progress" }
+  });
+  assert.equal(report.response.status, 201);
+  const absence = await request(baseUrl, "/api/absences", {
+    method: "POST", cookie: student.cookie,
+    body: { date: "2026-12-04", reason: "Medical", remarks: "Clinic appointment" }
+  });
+  assert.equal(absence.response.status, 201);
+
+  const reviews = await request(baseUrl, "/api/bootstrap", { cookie: signedInCoordinator.cookie });
+  assert.equal(reviews.payload.reviews.length, 2);
+  for (const review of reviews.payload.reviews) {
+    const result = await request(baseUrl, `/api/reviews/${review.type}/${review.id}`, {
+      method: "PATCH", cookie: signedInCoordinator.cookie, body: { status: "Approved" }
+    });
+    assert.equal(result.response.status, 200);
+  }
+  const studentRecords = await request(baseUrl, "/api/bootstrap", { cookie: student.cookie });
+  assert.deepEqual(studentRecords.payload.reports.map(row => row.status), ["Approved"]);
+  assert.deepEqual(studentRecords.payload.absences.map(row => row.status), ["Approved"]);
+  assert.equal((await request(baseUrl, `/api/students/${listedStudent.id}/assign`, {
+    method: "POST", cookie: student.cookie, body: {}
+  })).response.status, 403);
+});
+
+test("uploads verify content, remain private, and can be deleted by their owner", async t => {
+  const { baseUrl } = await startTestServer(t);
+  const owner = await registerStudent(baseUrl);
+  const other = await registerStudent(baseUrl);
+  const form = new FormData();
+  form.set("category", "document");
+  form.append("files", new Blob(["%PDF-1.7\nprivate test file"], { type: "application/pdf" }), "..\\private.pdf");
+  const uploaded = await request(baseUrl, "/api/uploads", { method: "POST", cookie: owner.cookie, form });
+  assert.equal(uploaded.response.status, 201);
+  const file = uploaded.payload.uploads[0];
+  assert.equal(file.name, "private.pdf");
+
+  const content = await request(baseUrl, `/api/uploads/${file.id}/content`, { cookie: owner.cookie });
+  assert.equal(content.response.status, 200);
+  assert.match(content.response.headers.get("content-type"), /application\/pdf/);
+  assert.equal((await request(baseUrl, `/api/uploads/${file.id}/content`, { cookie: other.cookie })).response.status, 404);
+
+  const badForm = new FormData();
+  badForm.set("category", "document");
+  badForm.append("files", new Blob(["<script>not a PDF</script>"], { type: "application/pdf" }), "fake.pdf");
+  assert.equal((await request(baseUrl, "/api/uploads", { method: "POST", cookie: owner.cookie, form: badForm })).response.status, 415);
+
+  assert.equal((await request(baseUrl, `/api/uploads/${file.id}`, { method: "DELETE", cookie: other.cookie })).response.status, 404);
+  assert.equal((await request(baseUrl, `/api/uploads/${file.id}`, { method: "DELETE", cookie: owner.cookie })).response.status, 204);
+  assert.equal((await request(baseUrl, `/api/uploads/${file.id}/content`, { cookie: owner.cookie })).response.status, 404);
+});
+
+test("existing attendance rows gain precise timestamps during database upgrade", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ojt-track-migration-"));
+  const dbPath = path.join(directory, "legacy.sqlite");
+  const legacyDb = new DatabaseSync(dbPath);
+  legacyDb.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY, student_id TEXT, employee_id TEXT);
+    CREATE TABLE attendance (
+      id TEXT PRIMARY KEY, user_id TEXT, work_date TEXT, time_in TEXT, time_out TEXT, hours REAL, note TEXT
+    );
+    INSERT INTO attendance VALUES ('shift-1', 'user-1', '2026-12-01', '08:00', '17:00', 9, 'Overtime');
+  `);
+  legacyDb.close();
+
+  const migratedDb = createDatabase(dbPath);
+  t.after(async () => {
+    migratedDb.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+  const shift = migratedDb.prepare("SELECT started_at, ended_at FROM attendance WHERE id = 'shift-1'").get();
+  assert.equal(shift.started_at, "2026-12-01T08:00:00");
+  assert.equal(shift.ended_at, "2026-12-01T17:00:00");
+});

@@ -9,6 +9,12 @@ node_modules/
 
 # Environment variables and secrets
 .env
+.env.*
+!.env.example
 
 # Python cache files
 __pycache__/
+
+# OJT Track database and private uploads
+data/
+coverage/

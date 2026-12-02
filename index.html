@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#7a0000">
-  <meta name="description" content="OJT Track is a front-end prototype for student internship records and supervisor reviews.">
+  <meta name="description" content="OJT Track helps ZPPSU students and coordinators manage internship attendance, progress, and documents.">
   <title>OJT Track | ZPPSU</title>
   <style>
     :root {
@@ -81,13 +81,13 @@
     .btn-danger:hover { background: var(--red-soft); }
     .auth-switch { margin: 20px 0 0; color: var(--muted); text-align: center; font-size: 14px; }
     .text-button { padding: 0; border: 0; color: var(--maroon); background: transparent; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-    .demo-note { margin-top: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); border-radius: 0 7px 7px 0; color: var(--muted); background: #fbf8ee; font-size: 13px; line-height: 1.5; }
+    .auth-note { margin-top: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); border-radius: 0 7px 7px 0; color: var(--muted); background: #fbf8ee; font-size: 13px; line-height: 1.5; }
 
     .topbar { position: sticky; z-index: 5; top: 0; display: flex; min-height: 74px; align-items: center; gap: 18px; padding: 10px clamp(18px, 4vw, 54px); border-bottom: 1px solid rgba(212,175,55,.7); color: var(--paper); background: var(--maroon); box-shadow: 0 3px 12px rgba(40,0,0,.1); }
     .top-lockup img { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; background: var(--paper); }
     .top-lockup span { color: rgba(255,255,255,.74); font-size: 12px; }
     .topbar-spacer { flex: 1; }
-    .prototype-badge { padding: 5px 9px; border: 1px solid rgba(241,196,15,.55); border-radius: 20px; color: var(--gold-light); font-size: 12px; font-weight: 700; }
+    .service-badge { padding: 5px 9px; border: 1px solid rgba(241,196,15,.55); border-radius: 20px; color: var(--gold-light); font-size: 12px; font-weight: 700; }
     .user-chip { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 24px; font-size: 13px; }
     .avatar { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: var(--maroon); background: var(--gold-light); font-weight: 700; }
     .topbar .btn { min-height: 36px; padding: 6px 12px; border-color: rgba(255,255,255,.35); color: var(--paper); background: transparent; font-size: 13px; }
@@ -172,7 +172,7 @@
       .content-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
-      .auth-page { grid-template-columns: 1fr; }
+      .auth-page { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 8px; padding: 24px 18px 18px; }
       .auth-brand { min-height: auto; padding: 25px 24px 20px; }
       .auth-brand::after { right: -280px; bottom: -310px; }
       .brand-lockup img { width: 48px; height: 48px; }
@@ -183,12 +183,13 @@
       .brand-points li { font-size: 12px; }
       .point-mark { width: 24px; height: 24px; flex-basis: 24px; }
       .brand-footer { display: none; }
-      .auth-side { padding: 30px 22px 40px; }
+      .auth-side { padding: 0 4px; }
+      .auth-photo-credit { position: static; max-width:100%; margin:0 4px; }
       .topbar { min-height: 66px; padding: 8px 14px; gap: 10px; }
       .top-lockup img { width: 40px; height: 40px; }
       .top-lockup strong { font-size: 15px; }
       .top-lockup span { display: none; }
-      .prototype-badge { display: none; }
+      .service-badge { display: none; }
       .user-chip { padding: 4px; border: 0; }
       .user-chip-name { display: none; }
       .app-layout { display: block; min-height: calc(100vh - 66px); }
@@ -223,6 +224,60 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
+
+    /* V2 refinements: preserve the original font family, type scale, and color palette */
+    .topbar { box-shadow:none; }
+    .app-layout { grid-template-columns:240px minmax(0,1fr); }
+    .sidebar { gap:5px; padding:22px 14px; }
+    .side-link { border-radius:22px; }
+    .card { border-radius:8px; box-shadow:none; }
+    .stat-card,.today-card { border-top:1px solid var(--line); }
+    .profile-menu-wrap { position:relative; }
+    .profile-trigger { display:flex; align-items:center; gap:9px; padding:5px 9px; border:0; border-radius:24px; color:var(--paper); background:transparent; }
+    .profile-trigger:hover,.profile-trigger[aria-expanded="true"] { background:rgba(255,255,255,.12); }
+    .profile-trigger .avatar { width:34px; height:34px; }
+    .profile-dropdown { position:absolute; z-index:20; top:calc(100% + 10px); right:0; width:210px; padding:7px; border:1px solid var(--line); border-radius:8px; background:var(--paper); box-shadow:0 8px 24px rgba(0,0,0,.14); }
+    .profile-dropdown[hidden] { display:none; }
+    .profile-dropdown button { display:block; width:100%; padding:10px 11px; border:0; border-radius:5px; color:var(--ink); background:transparent; text-align:left; }
+    .profile-dropdown button:hover { color:var(--maroon); background:var(--maroon-soft); }
+    .profile-dropdown .menu-user { padding:9px 11px 11px; border-bottom:1px solid var(--line); margin-bottom:5px; }
+    .profile-dropdown .menu-user strong,.profile-dropdown .menu-user span { display:block; }
+    .profile-dropdown .menu-user span { margin-top:3px; color:var(--muted); font-size:12px; }
+    .password-wrap { position:relative; }
+    .password-wrap input { padding-right:76px; }
+    .password-toggle { position:absolute; top:50%; right:9px; transform:translateY(-50%); padding:5px 7px; border:0; color:var(--maroon); background:transparent; font-size:12px; font-weight:700; }
+    .forgot-row { display:flex; justify-content:flex-end; margin:-7px 0 16px; }
+    .auth-page { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr; place-items:center; min-height:100vh; padding:32px 18px; overflow:hidden; background:var(--maroon-dark); }
+    .auth-page::before,.auth-page::after { position:absolute; z-index:-1; inset:0; content:""; pointer-events:none; }
+    .auth-page::before { background:url("assets/campus-login.jpg") center 48%/cover no-repeat; opacity:.42; }
+    .auth-page::after { background:linear-gradient(115deg,rgba(63,0,0,.38),rgba(67,0,0,.25) 60%,rgba(27,0,0,.42)); }
+    .auth-brand { display:none; }
+    .auth-side { position:relative; z-index:1; width:100%; padding:0; }
+    .auth-card { width:min(100%,440px); padding:30px; border:1px solid rgba(255,255,255,.55); border-radius:10px; background:var(--paper); box-shadow:0 16px 48px rgba(27,0,0,.24); }
+    .auth-logo { display:flex; align-items:center; gap:13px; margin-bottom:28px; }
+    .auth-logo-pair { display:flex; flex:0 0 auto; align-items:center; gap:8px; }
+    .auth-logo img { width:52px; height:52px; padding:3px; border:1px solid var(--line); border-radius:50%; object-fit:contain; background:#fff; }
+    .auth-logo img.seal { padding:2px; }
+    .auth-logo strong { display:block; color:var(--maroon); font-size:18px; }
+    .auth-logo span { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
+    .auth-card .eyebrow { margin-bottom:8px; }
+    .auth-photo-credit { position:absolute; z-index:1; bottom:16px; left:clamp(16px,3vw,36px); max-width:calc(100% - 32px); margin:0; color:rgba(255,255,255,.9); font-size:12px; text-shadow:0 1px 5px rgba(0,0,0,.8); }
+    .top-lockup-pair { display:flex; align-items:center; gap:8px; }
+    .top-lockup-pair img { width:38px; height:38px; padding:2px; border-radius:50%; object-fit:contain; background:#fff; }
+    .top-lockup-pair img + img { padding:1px; }
+    .profile-form { display:grid; gap:4px; }
+    .upload-preview { display:block; max-width:160px; max-height:120px; margin-top:8px; border-radius:6px; object-fit:cover; }
+    .clickable-link { color:var(--maroon); font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+    dialog { width:min(100% - 32px,520px); max-height:min(90vh,760px); padding:0; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--paper); box-shadow:0 20px 60px rgba(0,0,0,.24); }
+    dialog::backdrop { background:rgba(34,12,10,.48); backdrop-filter:blur(2px); }
+    .dialog-inner { padding:24px; }
+    .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    .dialog-head h2 { margin:0; color:var(--maroon); font-size:22px; }
+    .dialog-close { width:36px; height:36px; border:0; border-radius:50%; color:var(--maroon); background:var(--maroon-soft); font-size:20px; }
+    dialog .form-grid { max-height:60vh; overflow-y:auto; padding-right:4px; }
+    .dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:12px; }
+    @media(max-width:720px) { .auth-card{padding:24px 20px;} .profile-trigger .user-chip-name{display:none;} .app-layout{display:block;} }
+
   </style>
 </head>
 <body>
@@ -240,25 +295,17 @@
       email: "",
       registering: false,
       page: "dashboard",
+      notice: "",
       clockIn: null,
       requiredHours: 300,
-      attendance: [
-        { date: "2026-11-26", in: "08:02", out: "17:00", hours: 8, note: "On time" },
-        { date: "2026-11-27", in: "08:30", out: "17:05", hours: 8, note: "Late arrival" },
-        { date: "2026-11-30", in: "07:55", out: "18:10", hours: 9.25, note: "Overtime" }
-      ],
-      reports: [{ date: "2026-11-30", task: "Debugged login module", status: "Pending review" }],
-      absences: [{ date: "2026-11-20", reason: "Medical", status: "Approved" }],
-      students: [
-        { name: "Ana Reyes", id: "2022-0141", course: "BSIT 4A", hours: 210, status: "Active" },
-        { name: "Mark Santos", id: "2022-0188", course: "BSIT 4A", hours: 296, status: "Near completion" },
-        { name: "Liza Cruz", id: "2022-0203", course: "BSCS 4B", hours: 120, status: "Absent" }
-      ],
-      reviews: [
-        { type: "Daily report", student: "Ana Reyes", detail: "Debugged login module", status: "Pending" },
-        { type: "Absence request", student: "Liza Cruz", detail: "Dec 1 - Fever, medical certificate attached", status: "Pending" }
-      ],
-      announcements: ["Welcome to your OJT Track demo."]
+      attendance: [],
+      reports: [],
+      absences: [],
+      uploads: [],
+      students: [],
+      reviews: [],
+      pendingSupervisors: [],
+      announcements: []
     });
     let state = initialData();
 
@@ -278,7 +325,7 @@
       ["announcements", "Announcements", "▤"]
     ];
     const navItems = () => state.role === "supervisor" ? supervisorNav : studentNav;
-    const hoursDone = () => 164 + state.attendance.reduce((sum, item) => sum + item.hours, 0);
+    const hoursDone = () => state.attendance.reduce((sum, item) => sum + (Number(item.hours) || 0), 0);
     const hoursLeft = () => Math.max(0, state.requiredHours - hoursDone());
     const progress = () => Math.min(100, Math.round(hoursDone() / state.requiredHours * 100));
     const statusClass = status => /approved|reviewed|active|completed|on time/i.test(status) ? "status-green" :
@@ -312,28 +359,16 @@
     function renderLogin() {
       app.innerHTML = `
         <main class="auth-page">
-          <section class="auth-brand" aria-label="About OJT Track">
-            <div class="brand-lockup">
-              <img src="assets/zppsu-seal.png" alt="ZPPSU seal">
-              <div><strong>OJT Track</strong><span>Zamboanga Peninsula Polytechnic State University</span></div>
-            </div>
-            <div class="brand-copy">
-              <p class="eyebrow">A better way to stay on track</p>
-              <h1>Your OJT journey, organized.</h1>
-              <p>One place to follow your hours, share daily progress, and keep important placement documents close at hand.</p>
-              <ul class="brand-points">
-                <li><span class="point-mark">1</span>Attendance and hour tracking</li>
-                <li><span class="point-mark">2</span>Reports and supervisor reviews</li>
-                <li><span class="point-mark">3</span>Documents and progress updates</li>
-              </ul>
-            </div>
-            <div class="brand-footer">College of Information and Computing Sciences · Zamboanga City</div>
-          </section>
-          <section class="auth-side">
+          <section class="auth-side" aria-label="OJT Track sign in">
             <div class="auth-card">
-              <p class="eyebrow" style="color:var(--maroon)">Welcome to OJT Track</p>
-              <h2>${state.registering ? "Create your account" : "Sign in to continue"}</h2>
-              <p class="auth-intro">Choose your account type to open the matching ${state.registering ? "registration" : "dashboard"} experience.</p>
+              <div class="auth-logo">
+                <span class="auth-logo-pair"><img src="assets/cics-logo.webp" alt="College of Information and Computing Sciences seal"><img class="seal" src="assets/zppsu-seal.png" alt="ZPPSU seal"></span>
+                <div><strong>OJT Track</strong><span>ZPPSU · Internship Management</span></div>
+              </div>
+              <p class="eyebrow" style="color:var(--maroon)">ZPPSU · OJT TRACK</p>
+              <h2>${state.registering ? "Create your account" : "Sign in"}</h2>
+              <p class="auth-intro">${state.registering ? "Enter your details to request your OJT Track account." : "Sign in to access your OJT workspace."}</p>
+              ${state.notice ? `<p class="callout" role="alert">${escapeHTML(state.notice)}</p>` : ""}
               <div class="role-switch" aria-label="Account type">
                 <button type="button" data-role="student" aria-pressed="${state.role === "student"}">Student</button>
                 <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Coordinator / supervisor</button>
@@ -343,25 +378,40 @@
                   <label class="field"><span>Full name</span><input name="name" autocomplete="name" placeholder="Your full name" required></label>
                   ${state.role === "supervisor" ? `
                     <label class="field"><span>Employee ID</span><input name="employeeId" placeholder="Employee ID" required></label>
-                    <label class="field"><span>Position / department</span><input name="department" placeholder="e.g. OJT Coordinator, CICS" required></label>
-                    <label class="field"><span>Authorization document</span><input name="authorization" type="file" accept=".pdf,image/*"><small class="field-hint">Demo only. Files are not uploaded or saved.</small></label>
+                    <label class="field"><span>Position / job title</span><input name="position" placeholder="e.g. OJT Coordinator" required></label>
+                    <label class="field"><span>Department / office</span><input name="department" placeholder="e.g. CICS" required></label>
+                    <label class="field"><span>Contact number</span><input name="contactNumber" type="tel" autocomplete="tel"></label>
+                    <label class="field"><span>Employee ID document</span><input name="employeeIdDocument" type="file" accept=".pdf,image/*" required></label>
+                    <label class="field"><span>Official assignment / designation letter</span><input name="designationLetter" type="file" accept=".pdf,image/*" required></label>
+                    <label class="field"><span>Office memorandum (optional)</span><input name="memo" type="file" accept=".pdf,image/*"></label>
                   ` : `
                     <label class="field"><span>Student ID</span><input name="studentId" placeholder="Student ID" required></label>
                     <label class="field"><span>Course, year and section</span><input name="course" placeholder="e.g. BSIT 4A" required></label>
+                    <label class="field"><span>Contact number</span><input name="contactNumber" type="tel" autocomplete="tel"></label>
                     <label class="field"><span>Company / organization</span><input name="company" placeholder="Placement organization"></label>
+                    <label class="field"><span>Contract start</span><input name="contractStart" type="date"></label>
+                    <label class="field"><span>Contract end</span><input name="contractEnd" type="date"></label>
+                    <label class="field"><span>Required OJT hours</span><input name="requiredHours" type="number" min="1" max="10000" value="300"></label>
+                    <label class="field"><span>Daily duty schedule</span><input name="dailySchedule" placeholder="e.g. Monday-Friday, 8 AM-5 PM"></label>
+                    <label class="field"><span>1×1 profile picture (optional)</span><input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="field"><span>Resume (optional)</span><input name="resume" type="file" accept=".pdf,image/*"></label>
+                    <label class="field"><span>Certificate of Registration (optional)</span><input name="cor" type="file" accept=".pdf,image/*"></label>
+                    <label class="field"><span>Medical certificate (optional)</span><input name="medicalCertificate" type="file" accept=".pdf,image/*"></label>
                   `}
                   <label class="field"><span>Email address</span><input name="email" type="email" autocomplete="email" placeholder="name@example.com" required></label>
-                  <label class="field"><span>Create password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required></label>
+                  <label class="field"><span>Create password</span><div class="password-wrap"><input id="auth-password" name="password" type="password" autocomplete="new-password" placeholder="At least 12 characters" minlength="12" required><button class="password-toggle" type="button" data-action="toggle-password" aria-controls="auth-password">Show</button></div></label>
                 ` : `
                   <label class="field"><span>Email or ID</span><input name="email" autocomplete="username" placeholder="${state.role === "student" ? "Student ID or school email" : "Employee ID or official email"}" required></label>
-                  <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+                  <label class="field"><span>Password</span><div class="password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-controls="auth-password">Show</button></div></label>
+                  <div class="forgot-row"><button class="text-button" type="button" data-action="forgot-password">Forgot password?</button></div>
                 `}
-                <button class="btn btn-block" type="submit">${state.registering ? "Create demo account" : "Continue to dashboard"} <span aria-hidden="true">→</span></button>
+                <button class="btn btn-block" type="submit">${state.registering ? "Create account" : "Sign in"} <span aria-hidden="true">→</span></button>
               </form>
               <p class="auth-switch">${state.registering ? "Already have an account?" : "New to OJT Track?"} <button class="text-button" type="button" data-action="toggle-register">${state.registering ? "Sign in" : "Create an account"}</button></p>
-              <div class="demo-note"><strong>Front-end prototype:</strong> sign-in and registration are for demonstration only. No account is created, and no data or files are sent to a server.</div>
+              <div class="auth-note">${state.role === "supervisor" && state.registering ? "Coordinator accounts remain locked until university authorization documents are reviewed and approved." : "Your account, attendance, and OJT submissions are stored in the OJT Track database."}</div>
             </div>
           </section>
+          <p class="auth-photo-credit">Photo credit: Cyber Claw Publication</p>
         </main>`;
     }
 
@@ -408,11 +458,12 @@
     }
     function supervisorDashboard() {
       const pending = state.reviews.filter(item => item.status === "Pending").length;
-      const active = state.students.filter(item => item.status === "Active").length;
-      const absent = state.students.filter(item => item.status === "Absent").length;
-      const near = state.students.filter(item => item.status === "Near completion").length;
+      const assigned = state.students.filter(item => item.supervisorId);
+      const active = assigned.length;
+      const absent = assigned.filter(item => item.status === "Not clocked in").length;
+      const near = assigned.filter(item => item.hours >= state.requiredHours * 0.9).length;
       return `${pageHeader(`<button class="btn btn-quiet" data-nav="students">View student list</button>`)}
-        <section class="grid stats-grid">${statCard("Total students", state.students.length, "Assigned to your office")}${statCard("Active placements", active, "Currently on placement")}${statCard("Absent today", absent, "Check attendance details")}${statCard("Pending reviews", pending, "Reports and requests to review")}</section>
+        <section class="grid stats-grid">${statCard("Total students", assigned.length, "Assigned to your office")}${statCard("Active placements", active, "Currently on placement")}${statCard("Not clocked in today", absent, "Assigned students without a time-in")}${statCard("Pending reviews", pending, "Reports and requests to review")}</section>
         <section class="grid content-grid"><article class="card"><div class="card-head"><h2>Student progress</h2><span class="muted small">${near} near completion</span></div>${studentsTable(false)}</article>
         <article class="card"><div class="card-head"><h2>Needs your attention</h2></div><div class="activity-list">${state.reviews.filter(item => item.status === "Pending").map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.type)} · ${escapeHTML(item.student)}</strong><span>${escapeHTML(item.detail)}</span></div></div>`).join("") || `<p class="empty-state">You're all caught up.</p>`}<button class="btn btn-quiet" data-nav="reviews">Open reviews</button></div></article></section>`;
     }
@@ -427,35 +478,59 @@
     }
     function reportsPage() {
       return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Submit a daily report</h2></div><div class="callout">Add a brief summary of your tasks and learning for the day. Your supervisor can review your submission.</div>
-        <form id="report-form" class="form-grid"><label class="field"><span>Date of report</span><input name="date" type="date" value="${todayISO()}" required></label><label class="field"><span>Activity photo (optional)</span><input name="photo" type="file" accept="image/*"><small class="field-hint">Prototype only: selected files are not uploaded.</small></label><label class="field full"><span>Tasks performed</span><textarea name="task" placeholder="What did you work on today?" required></textarea></label><label class="field"><span>Skills learned</span><textarea name="skills" placeholder="What new skills or tools did you use?"></textarea></label><label class="field"><span>Challenges and reflection</span><textarea name="reflection" placeholder="Challenges, remarks, or reflection"></textarea></label><div class="form-actions full"><button class="btn" type="submit">Submit report</button></div></form></article>
+        <form id="report-form" class="form-grid"><label class="field"><span>Date of report</span><input name="date" type="date" value="${todayISO()}" required></label><label class="field"><span>Activity photo (optional)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="field-hint">Photos are stored with your report.</small></label><label class="field full"><span>Tasks performed</span><textarea name="task" placeholder="What did you work on today?" required></textarea></label><label class="field"><span>Skills learned</span><textarea name="skills" placeholder="What new skills or tools did you use?"></textarea></label><label class="field"><span>Challenges and reflection</span><textarea name="reflection" placeholder="Challenges, remarks, or reflection"></textarea></label><div class="form-actions full"><button class="btn" type="submit">Submit report</button></div></form></article>
         <article class="card"><div class="card-head"><h2>Report history</h2></div>${state.reports.length ? `<div class="activity-list">${state.reports.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.task)}</strong><span>${escapeHTML(item.date)} · ${statusPill(item.status)}</span></div></div>`).join("")}</div>` : `<p class="empty-state">Your submitted reports will appear here.</p>`}</article></section>`;
     }
     function absencesPage() {
       return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Notify your supervisor</h2></div><div class="callout">Send an absence request with a reason and any supporting details. Requests are marked pending until reviewed.</div>
-        <form id="absence-form"><div class="form-grid"><label class="field"><span>Absence date</span><input name="date" type="date" required></label><label class="field"><span>Reason</span><select name="reason"><option>Medical</option><option>Family emergency</option><option>School activity</option><option>Other</option></select></label><label class="field full"><span>Explanation / remarks</span><textarea name="remarks" placeholder="Share any details your supervisor should know"></textarea></label><label class="field full"><span>Supporting document (optional)</span><input name="attachment" type="file" accept=".pdf,image/*"><small class="field-hint">Prototype only: attachments stay on your device and are not uploaded.</small></label></div><div class="form-actions"><button class="btn" type="submit">Submit absence request</button></div></form></article>
+        <form id="absence-form"><div class="form-grid"><label class="field"><span>Absence date</span><input name="date" type="date" required></label><label class="field"><span>Reason</span><select name="reason"><option>Medical</option><option>Family emergency</option><option>School activity</option><option>Other</option></select></label><label class="field full"><span>Explanation / remarks</span><textarea name="remarks" placeholder="Share any details your supervisor should know"></textarea></label><label class="field full"><span>Supporting document (optional)</span><input name="attachment" type="file" accept=".pdf,image/jpeg,image/png,image/webp"><small class="field-hint">Documents are private to you and your assigned supervisor.</small></label></div><div class="form-actions"><button class="btn" type="submit">Submit absence request</button></div></form></article>
         <article class="card"><div class="card-head"><h2>Absence history</h2></div>${state.absences.length ? `<div class="activity-list">${state.absences.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.reason)}</strong><span>${escapeHTML(item.date)} · ${statusPill(item.status)}</span></div></div>`).join("")}</div>` : `<p class="empty-state">No absence requests yet.</p>`}</article></section>`;
     }
     function documentsPage() {
-      const docs = ["Resume", "Certificate of Registration (COR)", "Medical certificate", "School endorsement letter", "Company profile", "Organizational chart", "Other OJT requirements"];
-      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Required documents</h2><span class="muted small">Demo checklist</span></div><div class="callout">This prototype shows the document workflow only. Uploaded files are not stored or verified.</div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Status</th><th>File</th><th>Action</th></tr></thead><tbody>${docs.map((doc, index) => `<tr><td>${doc}</td><td>${statusPill(index < 2 ? "On file (demo)" : "Not uploaded")}</td><td>${index < 2 ? "sample-document.pdf" : "—"}</td><td><label class="text-button">Choose file<input class="sr-only" type="file" aria-label="Upload ${doc}" data-upload="${doc}" accept=".pdf,image/*"></label></td></tr>`).join("")}</tbody></table></div></article>`;
+      const docs = [
+        ["profile-photo", "1×1 profile picture", "image/jpeg,image/png,image/webp"],
+        ["resume", "Resume", ".pdf,image/jpeg,image/png,image/webp"],
+        ["cor", "Certificate of Registration (COR)", ".pdf,image/jpeg,image/png,image/webp"],
+        ["medical-certificate", "Medical certificate", ".pdf,image/jpeg,image/png,image/webp"],
+        ["document", "School endorsement / other requirement", ".pdf,image/jpeg,image/png,image/webp"]
+      ];
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Required documents</h2><span class="muted small">${state.uploads.filter(item => item.category !== "media").length} files saved</span></div><div class="callout">Your documents are stored privately and can be accessed by you and your assigned supervisor.</div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Status</th><th>File</th><th>Action</th></tr></thead><tbody>${docs.map(([category, label, accept]) => {
+        const files = state.uploads.filter(item => item.category === category || (category === "document" && item.category === "document"));
+        return `<tr><td>${label}</td><td>${statusPill(files.length ? `${files.length} uploaded` : "Not uploaded")}</td><td>${files.map(file => `<a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a>`).join("<br>") || "—"}</td><td><label class="text-button">Upload<input class="sr-only" type="file" aria-label="Upload ${label}" data-upload-category="${category}" accept="${accept}"></label></td></tr>`;
+      }).join("")}</tbody></table></div></article>`;
     }
     function mediaPage() {
-      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Placement highlights</h2><label class="btn btn-quiet">Add photos / videos<input class="sr-only" type="file" accept="image/*,video/*" multiple data-upload="media"></label></div><p class="muted small" style="margin:-6px 0 17px">Organize activity evidence by date and keep captions with each upload. Uploading is disabled in this front-end demo.</p><div class="media-grid"><div class="media-tile"><div><strong>Team onboarding</strong><span>Nov 26 · Office orientation</span></div></div><div class="media-tile"><div><strong>Project work</strong><span>Nov 28 · Development team</span></div></div><div class="media-tile"><div><strong>Weekly check-in</strong><span>Nov 30 · Supervisor meeting</span></div></div></div></article>`;
+      const items = state.uploads.filter(item => item.category === "media");
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Placement highlights</h2><label class="btn btn-quiet">Add photos / videos<input class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple data-upload-category="media"></label></div><p class="muted small" style="margin:-6px 0 17px">Upload photos or short videos with a caption. Files are limited to 20 MB each.</p><form id="media-caption-form" class="form-grid"><label class="field full"><span>Caption for next upload</span><input name="caption" placeholder="Describe this activity"></label></form><div class="media-grid">${items.map(item => `<article class="card"><a href="/api/uploads/${encodeURIComponent(item.id)}/content" target="_blank" rel="noopener" aria-label="View ${escapeHTML(item.name)}">${item.mimeType.startsWith("image/") ? `<img class="upload-preview" src="/api/uploads/${encodeURIComponent(item.id)}/content" alt="${escapeHTML(item.caption || item.name)}">` : `<video class="upload-preview" src="/api/uploads/${encodeURIComponent(item.id)}/content" controls preload="metadata"></video>`}</a><strong>${escapeHTML(item.caption || item.name)}</strong><span class="muted small">${new Date(item.createdAt).toLocaleDateString()} · ${escapeHTML(item.name)}</span><button class="text-button" data-action="delete-upload" data-upload-id="${escapeHTML(item.id)}">Remove</button></article>`).join("") || `<p class="empty-state">No activity photos or videos yet.</p>`}</div></article>`;
     }
     function progressPage() {
-      return `${pageHeader()}<section class="grid content-grid"><div class="grid">${progressCard()}<article class="card"><div class="card-head"><h2>Contract timeline</h2>${statusPill("In progress")}</div><div class="form-grid"><div><span class="muted small">Contract start</span><p><strong>September 1, 2026</strong></p></div><div><span class="muted small">Contract end</span><p><strong>December 18, 2026</strong></p></div><div><span class="muted small">Daily schedule</span><p><strong>Monday-Friday, 8:00 AM-5:00 PM</strong></p></div><div><span class="muted small">Estimated completion</span><p><strong>Based on recorded hours</strong></p></div></div></article></div><article class="card"><div class="card-head"><h2>Completion checklist</h2></div><ul class="checklist"><li><span>Required OJT hours</span>${statusPill(progress() >= 100 ? "Complete" : "In progress")}</li><li><span>Daily activity reports</span>${statusPill("In progress")}</li><li><span>Required documents</span>${statusPill("Review")}</li><li><span>Supervisor final review</span>${statusPill("Pending")}</li></ul></article></section>`;
+      const start = state.user.contractStart ? new Date(`${state.user.contractStart}T00:00:00`).toLocaleDateString() : "Not set";
+      const end = state.user.contractEnd ? new Date(`${state.user.contractEnd}T00:00:00`).toLocaleDateString() : "Not set";
+      const docsComplete = ["resume", "cor", "medical-certificate"].every(category => state.uploads.some(file => file.category === category));
+      const reportsComplete = state.reports.length > 0;
+      return `${pageHeader()}<section class="grid content-grid"><div class="grid">${progressCard()}<article class="card"><div class="card-head"><h2>Contract timeline</h2>${statusPill(hoursLeft() === 0 ? "Completed" : "In progress")}</div><div class="form-grid"><div><span class="muted small">Contract start</span><p><strong>${escapeHTML(start)}</strong></p></div><div><span class="muted small">Contract end</span><p><strong>${escapeHTML(end)}</strong></p></div><div><span class="muted small">Daily schedule</span><p><strong>${escapeHTML(state.user.dailySchedule || "Not set")}</strong></p></div><div><span class="muted small">Estimated completion</span><p><strong>${hoursLeft() === 0 ? "Required hours reached" : "Based on recorded hours"}</strong></p></div></div><p class="muted small section-gap">Update contract details from your profile menu.</p></article></div><article class="card"><div class="card-head"><h2>Completion checklist</h2></div><ul class="checklist"><li><span>Required OJT hours</span>${statusPill(progress() >= 100 ? "Complete" : "In progress")}</li><li><span>Daily activity reports</span>${statusPill(reportsComplete ? "Submitted" : "Needed")}</li><li><span>Required documents</span>${statusPill(docsComplete ? "Complete" : "In progress")}</li><li><span>Supervisor final review</span>${statusPill("Pending")}</li></ul></article></section>`;
     }
-    function studentsTable(showActions = true) {
-      return `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th>${showActions ? "<th>Action</th>" : ""}</tr></thead><tbody>${state.students.map((student, index) => `<tr><td><strong>${escapeHTML(student.name)}</strong><br><span class="muted small">${escapeHTML(student.id)}</span></td><td>${escapeHTML(student.course)}</td><td><span>${student.hours}/${state.requiredHours} h</span><div class="progress-track" style="height:5px;margin-top:6px"><div class="progress-fill" style="width:${Math.min(100, student.hours / state.requiredHours * 100)}%"></div></div></td><td>${statusPill(student.status)}</td>${showActions ? `<td><button class="btn btn-quiet" data-action="student-detail" data-index="${index}">View</button></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    function studentsTable(showActions = true, students = state.students) {
+      return `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th>${showActions ? "<th>Action</th>" : ""}</tr></thead><tbody>${students.map(student => `<tr><td><strong>${escapeHTML(student.name)}</strong><br><span class="muted small">${escapeHTML(student.studentId || student.id)}</span></td><td>${escapeHTML(student.course || "—")}</td><td><span>${Number(student.hours || 0).toFixed(1)}/${state.requiredHours} h</span><div class="progress-track" style="height:5px;margin-top:6px"><div class="progress-fill" style="width:${Math.min(100, Number(student.hours || 0) / state.requiredHours * 100)}%"></div></div></td><td>${statusPill(student.supervisorId ? student.status : "Unassigned")}</td>${showActions ? `<td class="table-actions">${student.supervisorId ? `<button class="btn btn-quiet" data-action="student-detail" data-student-id="${escapeHTML(student.id)}">View</button>` : `<button class="btn" data-action="assign-student" data-student-id="${escapeHTML(student.id)}">Assign</button>`}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${showActions ? 5 : 4}" class="empty-state">No students match this list.</td></tr>`}</tbody></table></div>`;
+    }
+    function studentDetailPage() {
+      const detail = state.studentDetail;
+      if (!detail) return `${pageHeader()}<article class="card"><p class="empty-state">Select an assigned student to view their records.</p></article>`;
+      const { student, attendance, reports, absences, uploads } = detail;
+      return `${pageHeader(`<button class="btn btn-quiet" data-nav="students">Back to students</button>`)}
+        <section class="grid stats-grid">${statCard("Student ID", escapeHTML(student.studentId || "—"), escapeHTML(student.course || "No course entered"))}${statCard("Company", escapeHTML(student.company || "Not provided"), "Placement organization")}${statCard("Attendance records", attendance.length, "Saved shifts")}${statCard("Daily reports", reports.length, "Submitted reports")}</section>
+        <section class="grid content-grid"><div class="grid"><article class="card"><div class="card-head"><h2>Attendance</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${attendance.map(row => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.in)}</td><td>${escapeHTML(row.out || "On shift")}</td><td>${row.hours == null ? "—" : Number(row.hours).toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No attendance records.</td></tr>`}</tbody></table></div></article>
+        <article class="card"><div class="card-head"><h2>Reports & absence requests</h2></div>${[...reports.map(row => ({ ...row, kind: "Report", label: row.task })), ...absences.map(row => ({ ...row, kind: "Absence", label: row.reason }))].map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.kind)} · ${escapeHTML(row.label)}</strong><span>${escapeHTML(row.date)} · ${statusPill(row.status)}</span></div></div>`).join("") || `<p class="empty-state">No submissions yet.</p>`}</article></div>
+        <article class="card"><div class="card-head"><h2>Student profile</h2></div><p><strong>${escapeHTML(student.name)}</strong></p><p class="muted small">${escapeHTML(student.email)}</p><h3 class="section-gap">Documents & media</h3><div class="activity-list">${uploads.map(file => `<div class="activity-item"><span class="activity-dot"></span><div><a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a><span>${escapeHTML(file.category)} · ${new Date(file.createdAt).toLocaleDateString()}</span></div></div>`).join("") || `<p class="empty-state">No files uploaded.</p>`}</div></article></section>`;
     }
     function studentsPage() {
-      return `${pageHeader(`<button class="btn btn-quiet" data-action="export-students">Export list</button>`)}<article class="card"><div class="card-head"><h2>Assigned OJT students</h2><span class="muted small">${state.students.length} students</span></div><label class="field"><span>Search students</span><input type="search" id="student-search" placeholder="Search by name, ID, or course"></label><div id="students-table">${studentsTable()}</div></article>`;
+      return `${pageHeader(`<button class="btn btn-quiet" data-action="export-students">Export list</button>`)}<article class="card"><div class="card-head"><h2>Assigned / unassigned students</h2><span class="muted small">${state.students.filter(student => student.supervisorId).length} assigned · ${state.students.filter(student => !student.supervisorId).length} available</span></div><label class="field"><span>Search students</span><input type="search" id="student-search" placeholder="Search by name, ID, or course"></label><div id="students-table">${studentsTable()}</div></article>`;
     }
     function reviewsPage() {
-      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.filter(item => item.status === "Pending").length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map((item, index) => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}</td><td>${item.status === "Pending" ? `<div class="table-actions"><button class="btn" data-review="${index}:Approved">Approve</button><button class="btn btn-danger" data-review="${index}:Rejected">Reject</button></div>` : statusPill(item.status)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions yet.</td></tr>`}</tbody></table></div></article>`;
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map(item => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}</td><td><div class="table-actions"><button class="btn" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Approved">Approve</button><button class="btn btn-danger" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Rejected">Reject</button></div></td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions to review.</td></tr>`}</tbody></table></div></article>`;
     }
     function announcementsPage() {
-      return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Share an announcement</h2></div><form id="announcement-form"><label class="field"><span>Message for assigned students</span><textarea name="message" placeholder="Write an update or reminder..." required></textarea></label><button class="btn" type="submit">Publish announcement</button></form></article><article class="card"><div class="card-head"><h2>Recent announcements</h2></div><div class="activity-list">${state.announcements.map(message => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(message)}</strong><span>Posted just now · Visible in this demo</span></div></div>`).join("")}</div></article></section>`;
+      return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Share an announcement</h2></div><form id="announcement-form"><label class="field"><span>Message for assigned students</span><textarea name="message" placeholder="Write an update or reminder..." required></textarea></label><button class="btn" type="submit">Publish announcement</button></form></article><article class="card"><div class="card-head"><h2>Recent announcements</h2></div><div class="activity-list">${state.announcements.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.message)}</strong><span>${new Date(item.createdAt).toLocaleString()}</span></div></div>`).join("") || `<p class="empty-state">No announcements yet.</p>`}</div></article></section>`;
     }
     const pageRenderers = {
       dashboard: () => state.role === "supervisor" ? supervisorDashboard() : studentDashboard(),
@@ -466,6 +541,7 @@
       media: mediaPage,
       progress: progressPage,
       students: studentsPage,
+      "student-detail": studentDetailPage,
       reviews: reviewsPage,
       announcements: announcementsPage
     };
@@ -476,27 +552,110 @@
         return;
       }
       const items = navItems();
-      if (!items.some(([key]) => key === state.page)) state.page = "dashboard";
+      if (!items.some(([key]) => key === state.page) && !(state.role === "supervisor" && state.page === "student-detail")) state.page = "dashboard";
       app.innerHTML = `
         <header class="topbar">
-          <div class="top-lockup"><img src="assets/zppsu-seal.png" alt=""><div><strong>OJT Track</strong><span>ZPPSU internship management</span></div></div>
-          <span class="topbar-spacer"></span><span class="prototype-badge">DEMO PROTOTYPE</span>
-          <div class="user-chip"><span class="avatar" aria-hidden="true">${escapeHTML(state.name.trim().charAt(0).toUpperCase() || "U")}</span><span class="user-chip-name">${escapeHTML(state.name)} · ${state.role === "student" ? "Student" : "Supervisor"}</span></div>
-          <button type="button" class="btn" data-action="logout">Log out</button>
+          <div class="top-lockup"><span class="top-lockup-pair"><img src="assets/cics-logo.webp" alt=""><img src="assets/zppsu-seal.png" alt=""></span><div><strong>OJT Track</strong><span>ZPPSU internship management</span></div></div>
+          <span class="topbar-spacer"></span><span class="service-badge">STUDENT SERVICES</span>
+          <div class="profile-menu-wrap">
+            <button type="button" class="profile-trigger" data-action="profile-menu" aria-expanded="false" aria-haspopup="true">
+              <span class="avatar" aria-hidden="true">${escapeHTML(state.name.trim().charAt(0).toUpperCase() || "U")}</span><span class="user-chip-name">${escapeHTML(state.name)} · ${state.role === "student" ? "Student" : "Coordinator"}</span><span class="profile-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="profile-dropdown" id="profile-dropdown" hidden>
+              <div class="menu-user"><strong>${escapeHTML(state.name)}</strong><span>${state.role === "student" ? "Student" : "Coordinator / supervisor"}</span></div>
+              <button type="button" data-action="edit-profile">Edit profile</button>
+              <button type="button" data-action="change-password">Change password</button>
+              <button type="button" data-action="logout">Log out</button>
+            </div>
+          </div>
         </header>
         <div class="app-layout">
           <nav class="sidebar" aria-label="Main navigation"><span class="side-label">${state.role === "student" ? "Student workspace" : "Supervisor workspace"}</span>
             ${items.map(([key, label, icon]) => `<button class="side-link" type="button" data-nav="${key}" aria-current="${state.page === key ? "page" : "false"}"><span class="side-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}
-            <div class="side-note">Demo data is stored only in this browser session. This prototype does not connect to a school system.</div>
+            <div class="side-note">Records are stored in the OJT Track database. Uploaded files are private to the account and assigned coordinator.</div>
           </nav>
           <main class="main-content" id="main-content">${(pageRenderers[state.page] || pageRenderers.dashboard)()}</main>
         </div>
-        <footer class="footer">OJT Track · College of Information and Computing Sciences · Front-end prototype</footer>
-        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>`;
+        <footer class="footer">OJT Track · College of Information and Computing Sciences · ZPPSU</footer>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        <dialog id="profile-dialog" aria-labelledby="profile-title">
+          <form id="profile-form" class="dialog-inner">
+            <div class="dialog-head"><h2 id="profile-title">Edit profile</h2><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button></div>
+            <div class="form-grid">
+              <label class="field"><span>Full name</span><input name="name" value="${escapeHTML(state.user.name)}" required maxlength="100"></label>
+              <label class="field"><span>Email address</span><input name="email" type="email" value="${escapeHTML(state.user.email)}" required maxlength="254"></label>
+              <label class="field"><span>Contact number</span><input name="contactNumber" type="tel" value="${escapeHTML(state.user.contactNumber)}"></label>
+              ${state.role === "student" ? `
+                <label class="field"><span>Course, year and section</span><input name="course" value="${escapeHTML(state.user.course)}"></label>
+                <label class="field"><span>Company / organization</span><input name="company" value="${escapeHTML(state.user.company)}"></label>
+                <label class="field"><span>Contract start</span><input name="contractStart" type="date" value="${escapeHTML(state.user.contractStart)}"></label>
+                <label class="field"><span>Contract end</span><input name="contractEnd" type="date" value="${escapeHTML(state.user.contractEnd)}"></label>
+                <label class="field"><span>Required OJT hours</span><input name="requiredHours" type="number" min="1" max="10000" value="${escapeHTML(state.user.requiredHours)}" required></label>
+                <label class="field full"><span>Daily duty schedule</span><input name="dailySchedule" value="${escapeHTML(state.user.dailySchedule)}"></label>
+              ` : `
+                <label class="field"><span>Position / job title</span><input name="position" value="${escapeHTML(state.user.position)}"></label>
+                <label class="field"><span>Department / office</span><input name="department" value="${escapeHTML(state.user.department)}"></label>
+              `}
+            </div>
+            <div class="dialog-actions"><button class="btn btn-quiet" type="button" data-action="close-dialog">Cancel</button><button class="btn" type="submit">Save changes</button></div>
+          </form>
+        </dialog>
+        <dialog id="password-dialog" aria-labelledby="password-title">
+          <form id="password-form" class="dialog-inner">
+            <div class="dialog-head"><h2 id="password-title">Change password</h2><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button></div>
+            <label class="field"><span>Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label class="field"><span>New password</span><input name="newPassword" type="password" minlength="12" autocomplete="new-password" required><small class="field-hint">Use at least 12 characters.</small></label>
+            <div class="dialog-actions"><button class="btn btn-quiet" type="button" data-action="close-dialog">Cancel</button><button class="btn" type="submit">Update password</button></div>
+          </form>
+        </dialog>`;
     }
+    async function requestApi(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+      const response = await fetch(url, { credentials: "same-origin", ...options, headers });
+      if (response.status === 204) return null;
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(payload.error || "The request could not be completed.");
+        error.status = response.status;
+        if (response.status === 401 && state.name) {
+          state = initialData();
+          state.notice = "Your session expired. Please sign in again.";
+          renderLogin();
+        }
+        throw error;
+      }
+      return payload;
+    }
+
+    async function refreshWorkspace() {
+      const workspace = await requestApi("/api/bootstrap");
+      Object.assign(state, workspace);
+      state.name = workspace.user.name;
+      state.email = workspace.user.email;
+      state.role = workspace.user.role;
+      state.requiredHours = workspace.user.requiredHours;
+      state.registering = false;
+      return workspace;
+    }
+
+    async function uploadFiles(files, category, caption = "") {
+      if (!files.length) return [];
+      const form = new FormData();
+      form.set("category", category);
+      if (caption) form.set("caption", caption);
+      for (const file of files) form.append("files", file);
+      const result = await requestApi("/api/uploads", { method: "POST", body: form });
+      return result.uploads;
+    }
+
     function showToast(message) {
       const toast = document.querySelector("#toast");
-      if (!toast) return;
+      if (!toast) {
+        state.notice = message;
+        if (!state.name) renderLogin();
+        return;
+      }
       toast.textContent = message;
       toast.hidden = false;
       window.clearTimeout(showToast.timer);
@@ -507,34 +666,44 @@
       renderApp();
       document.querySelector("#main-content")?.focus({ preventScroll: true });
     }
-    function clockOut() {
-      if (!state.clockIn) return;
-      const start = state.clockIn;
-      const end = timeNow();
-      const [inHour, inMinute] = start.split(":").map(Number);
-      const [outHour, outMinute] = end.split(":").map(Number);
-      const hours = Math.max(0, Number(((outHour * 60 + outMinute - inHour * 60 - inMinute) / 60).toFixed(2)));
-      state.attendance.push({ date: todayISO(), in: start, out: end, hours, note: hours > 8 ? "Overtime" : "On time" });
-      state.clockIn = null;
-      state.page = "attendance";
-      renderApp();
-      showToast(`Time out recorded. ${hours.toFixed(2)} hours added to your demo DTR.`);
-    }
     function exportStudents() {
-      const rows = [["Name", "Student ID", "Course", "Hours", "Status"], ...state.students.map(student => [student.name, student.id, student.course, student.hours, student.status])];
-      const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const rows = [["Name", "Student ID", "Course", "Recorded Hours", "Assignment"], ...state.students.map(student => [student.name, student.studentId, student.course, student.hours, student.supervisorId ? "Assigned" : "Unassigned"])];
+      const csv = rows.map(row => row.map(value => {
+        const safe = /^[\s]*[=+\-@]/.test(String(value)) ? `'${value}` : value;
+        return `"${String(safe).replace(/"/g, '""')}"`;
+      }).join(",")).join("\r\n");
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      link.download = "ojt-students-demo.csv";
+      link.download = "ojt-students.csv";
       link.click();
-      URL.revokeObjectURL(link.href);
-      showToast("Demo student list exported as CSV.");
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 0);
+      showToast("Student list exported as CSV.");
     }
 
-    app.addEventListener("click", event => {
+    app.addEventListener("click", async event => {
       const button = event.target.closest("button, [data-review]");
       if (!button) return;
-      if (button.dataset.role) {
+      if (button.dataset.action === "toggle-password") {
+        const input = document.getElementById(button.getAttribute("aria-controls"));
+        if (input) {
+          input.type = input.type === "password" ? "text" : "password";
+          button.textContent = input.type === "password" ? "Show" : "Hide";
+          button.setAttribute("aria-pressed", input.type === "text" ? "true" : "false");
+        }
+      } else if (button.dataset.action === "forgot-password") {
+        showToast("Contact your OJT coordinator to request a password reset.");
+      } else if (button.dataset.action === "profile-menu") {
+        const menu = document.querySelector("#profile-dropdown");
+        const isOpen = menu && !menu.hidden;
+        if (menu) menu.hidden = isOpen;
+        button.setAttribute("aria-expanded", String(!isOpen));
+      } else if (button.dataset.action === "edit-profile") {
+        document.querySelector("#profile-dialog")?.showModal();
+      } else if (button.dataset.action === "change-password") {
+        document.querySelector("#password-dialog")?.showModal();
+      } else if (button.dataset.action === "close-dialog") {
+        button.closest("dialog")?.close();
+      } else if (button.dataset.role) {
         state.role = button.dataset.role;
         renderLogin();
       } else if (button.dataset.nav) {
@@ -543,83 +712,222 @@
         state.registering = !state.registering;
         renderLogin();
       } else if (button.dataset.action === "logout") {
-        state.name = "";
-        state.email = "";
-        state.clockIn = null;
-        state.registering = false;
-        state.page = "dashboard";
-        renderLogin();
+        try {
+          await requestApi("/api/auth/logout", { method: "POST" });
+          state = initialData();
+          renderLogin();
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (button.dataset.action === "time-in") {
         if (state.clockIn) return;
-        state.clockIn = timeNow();
-        renderApp();
-        showToast(`Time in recorded at ${state.clockIn}.`);
+        try {
+          await requestApi("/api/attendance/time-in", { method: "POST", body: JSON.stringify({ date: todayISO() }) });
+          await refreshWorkspace();
+          renderApp();
+          showToast(`Time in recorded at ${state.clockIn}.`);
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (button.dataset.action === "time-out") {
-        clockOut();
+        try {
+          const result = await requestApi("/api/attendance/time-out", { method: "POST", body: JSON.stringify({ date: todayISO() }) });
+          await refreshWorkspace();
+          state.page = "attendance";
+          renderApp();
+          showToast(`Time out recorded. ${Number(result.hours).toFixed(2)} hours added to your DTR.`);
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (button.dataset.action === "print") {
         window.print();
       } else if (button.dataset.action === "export-students") {
         exportStudents();
       } else if (button.dataset.action === "student-detail") {
-        const student = state.students[Number(button.dataset.index)];
-        if (student) showToast(`${student.name}: ${student.hours} of ${state.requiredHours} demo hours.`);
-      } else if (button.dataset.review) {
-        const [index, status] = button.dataset.review.split(":");
-        const review = state.reviews[Number(index)];
-        if (review) {
-          review.status = status;
+        try {
+          state.studentDetail = await requestApi(`/api/students/${encodeURIComponent(button.dataset.studentId)}`);
+          state.page = "student-detail";
           renderApp();
-          showToast(`${review.type} ${status.toLowerCase()}.`);
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (button.dataset.action === "assign-student") {
+        try {
+          await requestApi(`/api/students/${encodeURIComponent(button.dataset.studentId)}/assign`, { method: "POST", body: "{}" });
+          await refreshWorkspace();
+          renderApp();
+          showToast("Student assigned to your coordinator account.");
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (button.dataset.action === "delete-upload") {
+        if (!window.confirm("Remove this uploaded file?")) return;
+        try {
+          await requestApi(`/api/uploads/${encodeURIComponent(button.dataset.uploadId)}`, { method: "DELETE" });
+          await refreshWorkspace();
+          renderApp();
+          showToast("File removed.");
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (button.dataset.review) {
+        const [type, id, status] = button.dataset.review.split(":");
+        try {
+          await requestApi(`/api/reviews/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status })
+          });
+          await refreshWorkspace();
+          renderApp();
+          showToast(`${type === "report" ? "Daily report" : "Absence request"} ${status.toLowerCase()}.`);
+        } catch (error) {
+          showToast(error.message);
         }
       }
     });
-    app.addEventListener("submit", event => {
+    app.addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.target;
       const data = new FormData(form);
-      if (form.id === "auth-form") {
-        state.name = String(data.get("name") || (state.role === "student" ? "Student Demo" : "Coordinator Demo")).trim();
-        state.email = String(data.get("email") || "");
-        state.registering = false;
-        state.page = "dashboard";
-        renderApp();
-        showToast("Demo session started. No credentials were sent to a server.");
+      if (form.id === "profile-form") {
+        try {
+          const result = await requestApi("/api/profile", { method: "PATCH", body: JSON.stringify(Object.fromEntries(data)) });
+          state.user = result.user;
+          await refreshWorkspace();
+          renderApp();
+          showToast("Profile updated.");
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (form.id === "password-form") {
+        try {
+          await requestApi("/api/auth/change-password", {
+            method: "POST",
+            body: JSON.stringify(Object.fromEntries(data))
+          });
+          state = initialData();
+          state.notice = "Password changed. Sign in again with your new password.";
+          renderLogin();
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (form.id === "auth-form") {
+        state.notice = "";
+        try {
+          if (state.registering) {
+            data.set("role", state.role);
+            const result = await requestApi("/api/auth/register", { method: "POST", body: data });
+            if (result.status === "pending") {
+              state.registering = false;
+              state.notice = "Your coordinator account is awaiting authorization review. You can sign in after approval.";
+              renderLogin();
+              return;
+            }
+            await refreshWorkspace();
+          } else {
+            const result = await requestApi("/api/auth/login", {
+              method: "POST",
+              body: JSON.stringify({
+                role: state.role,
+                identifier: data.get("email"),
+                password: data.get("password")
+              })
+            });
+            state.user = result.user;
+            await refreshWorkspace();
+          }
+          state.page = "dashboard";
+          renderApp();
+          showToast(`Welcome, ${state.name}.`);
+        } catch (error) {
+          state.notice = error.message;
+          renderLogin();
+        }
       } else if (form.id === "report-form") {
-        state.reports.unshift({ date: String(data.get("date") || todayISO()), task: String(data.get("task") || ""), status: "Pending review" });
-        state.reviews.unshift({ type: "Daily report", student: state.name, detail: String(data.get("task") || ""), status: "Pending" });
-        state.page = "reports";
-        renderApp();
-        showToast("Daily report added to this demo session.");
+        try {
+          const files = data.get("photo").size ? [data.get("photo")] : [];
+          const uploads = await uploadFiles(files, "report");
+          await requestApi("/api/reports", {
+            method: "POST",
+            body: JSON.stringify({
+              date: data.get("date"),
+              task: data.get("task"),
+              skills: data.get("skills"),
+              reflection: data.get("reflection"),
+              uploadId: uploads[0]?.id || null
+            })
+          });
+          await refreshWorkspace();
+          renderApp();
+          showToast("Daily report submitted for supervisor review.");
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (form.id === "absence-form") {
-        state.absences.unshift({ date: String(data.get("date") || todayISO()), reason: String(data.get("reason") || "Other"), status: "Pending" });
-        state.reviews.unshift({ type: "Absence request", student: state.name, detail: String(data.get("remarks") || "Request submitted"), status: "Pending" });
-        state.page = "absences";
-        renderApp();
-        showToast("Absence request added to this demo session.");
+        try {
+          const file = data.get("attachment");
+          const uploads = file?.size ? await uploadFiles([file], "absence") : [];
+          await requestApi("/api/absences", {
+            method: "POST",
+            body: JSON.stringify({
+              date: data.get("date"),
+              reason: data.get("reason"),
+              remarks: data.get("remarks"),
+              uploadId: uploads[0]?.id || null
+            })
+          });
+          await refreshWorkspace();
+          renderApp();
+          showToast("Absence request sent to your assigned supervisor.");
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (form.id === "announcement-form") {
-        state.announcements.unshift(String(data.get("message") || ""));
-        state.page = "announcements";
-        renderApp();
-        showToast("Announcement added to this demo session.");
+        try {
+          await requestApi("/api/announcements", { method: "POST", body: JSON.stringify({ message: data.get("message") }) });
+          await refreshWorkspace();
+          renderApp();
+          showToast("Announcement published.");
+        } catch (error) {
+          showToast(error.message);
+        }
       }
     });
     app.addEventListener("input", event => {
       if (event.target.id !== "student-search") return;
       const query = event.target.value.trim().toLowerCase();
-      const filtered = state.students.filter(student => `${student.name} ${student.id} ${student.course} ${student.status}`.toLowerCase().includes(query));
+      const filtered = state.students.filter(student => `${student.name} ${student.studentId} ${student.course} ${student.status} ${student.supervisorId ? "assigned" : "unassigned"}`.toLowerCase().includes(query));
       const table = document.querySelector("#students-table");
-      if (table) table.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th><th>Action</th></tr></thead><tbody>${filtered.map(student => {
-        const index = state.students.indexOf(student);
-        return `<tr><td><strong>${escapeHTML(student.name)}</strong><br><span class="muted small">${escapeHTML(student.id)}</span></td><td>${escapeHTML(student.course)}</td><td>${student.hours}/${state.requiredHours} h<div class="progress-track" style="height:5px;margin-top:6px"><div class="progress-fill" style="width:${Math.min(100, student.hours / state.requiredHours * 100)}%"></div></div></td><td>${statusPill(student.status)}</td><td><button class="btn btn-quiet" data-action="student-detail" data-index="${index}">View</button></td></tr>`;
-      }).join("") || `<tr><td colspan="5" class="empty-state">No matching students.</td></tr>`}</tbody></table></div>`;
+      if (table) table.innerHTML = studentsTable(true, filtered);
     });
-    app.addEventListener("change", event => {
-      if (event.target.matches("[data-upload]") && event.target.files?.length) {
-        showToast("File selection is for preview only; this prototype does not upload or retain files.");
+    app.addEventListener("change", async event => {
+      const input = event.target;
+      if (!input.matches("[data-upload-category]") || !input.files?.length) return;
+      try {
+        const category = input.dataset.uploadCategory;
+        const caption = document.querySelector("#media-caption-form input[name='caption']")?.value || "";
+        await uploadFiles([...input.files], category, caption);
+        await refreshWorkspace();
+        renderApp();
+        showToast("File upload saved.");
+      } catch (error) {
+        showToast(error.message);
       }
     });
 
     renderLogin();
+    (async function restoreSession() {
+      try {
+        const { user } = await requestApi("/api/session");
+        if (!user) return;
+        state.user = user;
+        await refreshWorkspace();
+        renderApp();
+      } catch (error) {
+        state.notice = error.message;
+        renderLogin();
+      }
+    })();
   </script>
 </body>
 </html>

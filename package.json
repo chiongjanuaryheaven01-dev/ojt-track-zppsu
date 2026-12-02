@@ -1,0 +1,22 @@
+{
+  "name": "ojt-track-zppsu",
+  "version": "2.0.0",
+  "private": true,
+  "description": "OJT student records and coordinator workspace for ZPPSU",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "approve-supervisor": "node scripts/approve-supervisor.js",
+    "reset-password": "node scripts/reset-password.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "multer": "^2.0.2"
+  }
+}
