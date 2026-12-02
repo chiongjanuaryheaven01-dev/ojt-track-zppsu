@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7a0000">
+  <meta name="description" content="OJT Track is a front-end prototype for student internship records and supervisor reviews.">
+  <title>OJT Track | ZPPSU</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --maroon: #7a0000;
+      --maroon-dark: #580000;
+      --maroon-soft: #f7eeee;
+      --gold: #d4af37;
+      --gold-light: #f1c40f;
+      --paper: #fff;
+      --canvas: #f7f6f3;
+      --ink: #282525;
+      --muted: #716b68;
+      --line: #e8e3dd;
+      --green: #2f7048;
+      --green-soft: #e9f4ec;
+      --amber: #8a6413;
+      --amber-soft: #fff5d9;
+      --red-soft: #fae9e9;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      color: var(--ink);
+      background: var(--canvas);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--canvas); }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid var(--gold-light);
+      outline-offset: 3px;
+    }
+    a { color: inherit; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    .auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(300px, .92fr) minmax(380px, 1.08fr); background: var(--paper); }
+    .auth-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh; padding: 44px clamp(28px, 6vw, 88px); overflow: hidden; color: var(--paper); background: var(--maroon); }
+    .auth-brand::after { position: absolute; right: -190px; bottom: -240px; width: 540px; height: 540px; border: 1px solid rgba(241, 196, 15, .32); border-radius: 50%; box-shadow: 0 0 0 38px rgba(241, 196, 15, .05), 0 0 0 82px rgba(241, 196, 15, .04); content: ""; pointer-events: none; }
+    .brand-lockup, .top-lockup { display: flex; align-items: center; gap: 14px; }
+    .brand-lockup img { width: 60px; height: 60px; object-fit: contain; border-radius: 50%; background: var(--paper); }
+    .brand-lockup strong, .top-lockup strong { display: block; font-size: 18px; letter-spacing: .02em; }
+    .brand-lockup span, .top-lockup span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; opacity: .8; }
+    .brand-copy { position: relative; z-index: 1; max-width: 510px; margin: auto 0; padding: 54px 0; }
+    .eyebrow { margin: 0 0 12px; color: var(--gold-light); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    .brand-copy h1 { max-width: 470px; margin: 0; font-size: clamp(36px, 5vw, 58px); line-height: 1.08; letter-spacing: -.035em; }
+    .brand-copy > p:not(.eyebrow) { max-width: 420px; margin: 20px 0 0; color: rgba(255,255,255,.82); line-height: 1.7; }
+    .brand-points { display: grid; gap: 14px; margin: 30px 0 0; padding: 0; list-style: none; }
+    .brand-points li { display: flex; gap: 12px; align-items: center; color: rgba(255,255,255,.92); font-size: 14px; }
+    .point-mark { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid rgba(241,196,15,.6); border-radius: 50%; color: var(--gold-light); font-weight: 700; }
+    .brand-footer { position: relative; z-index: 1; color: rgba(255,255,255,.68); font-size: 12px; }
+    .auth-side { display: grid; place-items: center; padding: 44px 28px; }
+    .auth-card { width: min(100%, 470px); }
+    .auth-card h2 { margin: 0; color: var(--maroon); font-size: 30px; letter-spacing: -.025em; }
+    .auth-intro { margin: 9px 0 26px; color: var(--muted); line-height: 1.55; }
+    .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 22px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+    .role-switch button { min-height: 42px; border: 0; border-radius: 7px; color: var(--muted); background: transparent; font-weight: 700; }
+    .role-switch button[aria-pressed="true"] { color: var(--maroon); background: var(--paper); box-shadow: 0 1px 5px rgba(40,25,20,.1); }
+    .field { display: block; margin: 0 0 16px; }
+    .field > span { display: block; margin-bottom: 7px; color: #393331; font-size: 14px; font-weight: 700; }
+    .field input, .field select, .field textarea { display: block; width: 100%; min-height: 45px; padding: 10px 12px; border: 1px solid #d8d1ca; border-radius: 7px; color: var(--ink); background: var(--paper); }
+    .field textarea { min-height: 96px; resize: vertical; }
+    .field input[type="file"] { min-height: unset; padding: 9px; font-size: 13px; }
+    .field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .btn { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border: 1px solid var(--maroon); border-radius: 7px; color: var(--paper); background: var(--maroon); font-weight: 700; text-decoration: none; transition: background .15s ease, transform .15s ease; }
+    .btn:hover { background: var(--maroon-dark); }
+    .btn:active { transform: translateY(1px); }
+    .btn-block { width: 100%; min-height: 47px; margin-top: 4px; }
+    .btn-quiet { border-color: var(--line); color: var(--maroon); background: var(--paper); }
+    .btn-quiet:hover { background: var(--maroon-soft); }
+    .btn-danger { border-color: #b84949; color: #982c2c; background: var(--paper); }
+    .btn-danger:hover { background: var(--red-soft); }
+    .auth-switch { margin: 20px 0 0; color: var(--muted); text-align: center; font-size: 14px; }
+    .text-button { padding: 0; border: 0; color: var(--maroon); background: transparent; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .demo-note { margin-top: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); border-radius: 0 7px 7px 0; color: var(--muted); background: #fbf8ee; font-size: 13px; line-height: 1.5; }
+
+    .topbar { position: sticky; z-index: 5; top: 0; display: flex; min-height: 74px; align-items: center; gap: 18px; padding: 10px clamp(18px, 4vw, 54px); border-bottom: 1px solid rgba(212,175,55,.7); color: var(--paper); background: var(--maroon); box-shadow: 0 3px 12px rgba(40,0,0,.1); }
+    .top-lockup img { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; background: var(--paper); }
+    .top-lockup span { color: rgba(255,255,255,.74); font-size: 12px; }
+    .topbar-spacer { flex: 1; }
+    .prototype-badge { padding: 5px 9px; border: 1px solid rgba(241,196,15,.55); border-radius: 20px; color: var(--gold-light); font-size: 12px; font-weight: 700; }
+    .user-chip { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 24px; font-size: 13px; }
+    .avatar { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: var(--maroon); background: var(--gold-light); font-weight: 700; }
+    .topbar .btn { min-height: 36px; padding: 6px 12px; border-color: rgba(255,255,255,.35); color: var(--paper); background: transparent; font-size: 13px; }
+    .topbar .btn:hover { background: rgba(255,255,255,.12); }
+    .app-layout { display: grid; width: min(100%, 1440px); min-height: calc(100vh - 74px); grid-template-columns: 250px minmax(0, 1fr); margin: 0 auto; }
+    .sidebar { display: flex; flex-direction: column; gap: 7px; padding: 26px 15px; border-right: 1px solid var(--line); background: var(--paper); }
+    .side-label { margin: 2px 10px 8px; color: #918984; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .side-link { display: flex; min-height: 43px; align-items: center; gap: 11px; padding: 9px 12px; border: 0; border-radius: 7px; color: #5d5652; background: transparent; text-align: left; }
+    .side-link:hover { color: var(--maroon); background: #faf6f3; }
+    .side-link[aria-current="page"] { color: var(--maroon); background: var(--maroon-soft); font-weight: 700; }
+    .side-icon { display: grid; width: 22px; flex: 0 0 22px; place-items: center; color: var(--maroon); font-size: 17px; }
+    .side-note { margin: auto 5px 0; padding: 14px; border-radius: 8px; color: var(--muted); background: var(--canvas); font-size: 12px; line-height: 1.55; }
+    .main-content { min-width: 0; padding: clamp(22px, 4vw, 42px); }
+    .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 25px; }
+    .page-heading h1 { margin: 0; color: var(--maroon); font-size: clamp(25px, 3vw, 32px); letter-spacing: -.03em; }
+    .page-heading p { margin: 8px 0 0; color: var(--muted); line-height: 1.5; }
+    .heading-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .grid { display: grid; gap: 16px; }
+    .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+    .content-grid { grid-template-columns: minmax(0, 1.45fr) minmax(260px, .85fr); }
+    .card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 2px 8px rgba(38,27,19,.025); }
+    .card h2, .card h3 { margin: 0; color: #372d29; }
+    .card h2 { font-size: 18px; }
+    .card h3 { font-size: 16px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+    .stat-card { padding: 17px 18px; border-top: 3px solid var(--gold); }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-value { display: block; margin-top: 8px; color: var(--maroon); font-size: 27px; font-weight: 700; letter-spacing: -.03em; }
+    .stat-foot { display: block; margin-top: 4px; color: #817a75; font-size: 12px; }
+    .progress-head { display: flex; justify-content: space-between; gap: 12px; margin: 17px 0 8px; font-size: 13px; }
+    .progress-track { height: 10px; overflow: hidden; border-radius: 8px; background: #eee9e2; }
+    .progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--maroon), #a32c21); }
+    .progress-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .status-green { color: var(--green); background: var(--green-soft); }
+    .status-amber { color: var(--amber); background: var(--amber-soft); }
+    .status-red { color: #9c3434; background: var(--red-soft); }
+    .status-neutral { color: #625a55; background: #f0eeeb; }
+    .today-card { border-top: 3px solid var(--maroon); }
+    .today-time { margin: 17px 0 3px; color: var(--maroon); font-size: 30px; font-weight: 700; }
+    .today-date { margin-bottom: 17px; color: var(--muted); font-size: 13px; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 9px; }
+    .button-row .btn { flex: 1; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 12px 11px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: #786f69; background: #fbfaf8; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+    td { color: #453e39; font-size: 14px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .table-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .table-actions .btn { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+    .activity-list { display: grid; gap: 0; }
+    .activity-item { display: flex; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+    .activity-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .activity-dot { width: 9px; height: 9px; flex: 0 0 9px; margin-top: 5px; border-radius: 50%; background: var(--gold); }
+    .activity-item strong { display: block; color: #413834; font-size: 14px; }
+    .activity-item span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .section-gap { margin-top: 18px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 7px; }
+    .callout { margin: 0 0 17px; padding: 12px 14px; border-left: 3px solid var(--gold); border-radius: 0 7px 7px 0; color: #615952; background: #fbf8ee; font-size: 13px; line-height: 1.5; }
+    .checklist { display: grid; gap: 11px; margin: 17px 0 0; padding: 0; list-style: none; }
+    .checklist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 11px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .checklist li:last-child { padding-bottom: 0; border-bottom: 0; }
+    .media-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+    .media-tile { min-height: 155px; display: flex; align-items: flex-end; padding: 14px; border-radius: 8px; color: var(--paper); background: linear-gradient(145deg, #7a0000, #3e1010); }
+    .media-tile:nth-child(2) { background: linear-gradient(145deg, #78612c, #392d17); }
+    .media-tile:nth-child(3) { background: linear-gradient(145deg, #6e6c63, #292825); }
+    .media-tile strong { display: block; font-size: 14px; }
+    .media-tile span { display: block; margin-top: 4px; color: rgba(255,255,255,.75); font-size: 12px; }
+    .empty-state { padding: 25px 10px; color: var(--muted); text-align: center; }
+    .toast { position: fixed; z-index: 10; right: 20px; bottom: 20px; max-width: min(380px, calc(100vw - 40px)); padding: 13px 17px; border-radius: 8px; color: var(--paper); background: #302724; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 14px; }
+    .footer { padding: 16px 20px; color: var(--muted); text-align: center; font-size: 12px; }
+
+    @media (max-width: 1000px) {
+      .app-layout { grid-template-columns: 210px minmax(0, 1fr); }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .auth-page { grid-template-columns: 1fr; }
+      .auth-brand { min-height: auto; padding: 25px 24px 20px; }
+      .auth-brand::after { right: -280px; bottom: -310px; }
+      .brand-lockup img { width: 48px; height: 48px; }
+      .brand-copy { padding: 35px 0 24px; }
+      .brand-copy h1 { max-width: 500px; font-size: 37px; }
+      .brand-copy > p:not(.eyebrow) { margin-top: 12px; }
+      .brand-points { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 19px; }
+      .brand-points li { font-size: 12px; }
+      .point-mark { width: 24px; height: 24px; flex-basis: 24px; }
+      .brand-footer { display: none; }
+      .auth-side { padding: 30px 22px 40px; }
+      .topbar { min-height: 66px; padding: 8px 14px; gap: 10px; }
+      .top-lockup img { width: 40px; height: 40px; }
+      .top-lockup strong { font-size: 15px; }
+      .top-lockup span { display: none; }
+      .prototype-badge { display: none; }
+      .user-chip { padding: 4px; border: 0; }
+      .user-chip-name { display: none; }
+      .app-layout { display: block; min-height: calc(100vh - 66px); }
+      .sidebar { position: sticky; z-index: 4; top: 66px; flex-direction: row; gap: 5px; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .side-label, .side-note { display: none; }
+      .side-link { min-height: 38px; flex: 0 0 auto; gap: 7px; padding: 7px 10px; font-size: 13px; }
+      .side-icon { width: auto; flex-basis: auto; font-size: 15px; }
+      .main-content { padding: 24px 16px; }
+      .page-heading { flex-direction: column; }
+      .media-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 460px) {
+      .brand-copy h1 { font-size: 32px; }
+      .brand-points { grid-template-columns: 1fr; gap: 8px; }
+      .auth-card h2 { font-size: 26px; }
+      .stats-grid { gap: 10px; }
+      .stat-card { padding: 14px; }
+      .stat-value { font-size: 24px; }
+      .card { padding: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid .full { grid-column: auto; }
+      .media-grid { grid-template-columns: 1fr; }
+      .media-tile { min-height: 120px; }
+    }
+    @media print {
+      .topbar, .sidebar, .heading-actions, .button-row, .footer, .toast { display: none !important; }
+      .app-layout { display: block; }
+      .main-content { padding: 0; }
+      .card { box-shadow: none; break-inside: avoid; }
+      body { background: var(--paper); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const app = document.querySelector("#app");
+    const todayISO = () => new Date().toLocaleDateString("en-CA");
+    const timeNow = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+    const initialData = () => ({
+      role: "student",
+      name: "",
+      email: "",
+      registering: false,
+      page: "dashboard",
+      clockIn: null,
+      requiredHours: 300,
+      attendance: [
+        { date: "2026-11-26", in: "08:02", out: "17:00", hours: 8, note: "On time" },
+        { date: "2026-11-27", in: "08:30", out: "17:05", hours: 8, note: "Late arrival" },
+        { date: "2026-11-30", in: "07:55", out: "18:10", hours: 9.25, note: "Overtime" }
+      ],
+      reports: [{ date: "2026-11-30", task: "Debugged login module", status: "Pending review" }],
+      absences: [{ date: "2026-11-20", reason: "Medical", status: "Approved" }],
+      students: [
+        { name: "Ana Reyes", id: "2022-0141", course: "BSIT 4A", hours: 210, status: "Active" },
+        { name: "Mark Santos", id: "2022-0188", course: "BSIT 4A", hours: 296, status: "Near completion" },
+        { name: "Liza Cruz", id: "2022-0203", course: "BSCS 4B", hours: 120, status: "Absent" }
+      ],
+      reviews: [
+        { type: "Daily report", student: "Ana Reyes", detail: "Debugged login module", status: "Pending" },
+        { type: "Absence request", student: "Liza Cruz", detail: "Dec 1 - Fever, medical certificate attached", status: "Pending" }
+      ],
+      announcements: ["Welcome to your OJT Track demo."]
+    });
+    let state = initialData();
+
+    const studentNav = [
+      ["dashboard", "Dashboard", "⌂"],
+      ["attendance", "Attendance & DTR", "◷"],
+      ["reports", "Daily reports", "▤"],
+      ["absences", "Absence requests", "○"],
+      ["documents", "Documents", "▧"],
+      ["media", "Media gallery", "▣"],
+      ["progress", "Schedule & progress", "◴"]
+    ];
+    const supervisorNav = [
+      ["dashboard", "Overview", "⌂"],
+      ["students", "Students", "♙"],
+      ["reviews", "Pending reviews", "✓"],
+      ["announcements", "Announcements", "▤"]
+    ];
+    const navItems = () => state.role === "supervisor" ? supervisorNav : studentNav;
+    const hoursDone = () => 164 + state.attendance.reduce((sum, item) => sum + item.hours, 0);
+    const hoursLeft = () => Math.max(0, state.requiredHours - hoursDone());
+    const progress = () => Math.min(100, Math.round(hoursDone() / state.requiredHours * 100));
+    const statusClass = status => /approved|reviewed|active|completed|on time/i.test(status) ? "status-green" :
+      /rejected|absent/i.test(status) ? "status-red" : /pending|near completion|late/i.test(status) ? "status-amber" : "status-neutral";
+    const statusPill = status => `<span class="status ${statusClass(status)}">${escapeHTML(status)}</span>`;
+    const pageTitle = page => ({
+      dashboard: state.role === "supervisor" ? "Supervisor overview" : "Your OJT at a glance",
+      attendance: "Attendance & daily time record",
+      reports: "Daily activity reports",
+      absences: "Absence requests",
+      documents: "Your documents",
+      media: "Media documentation",
+      progress: "Schedule & progress",
+      students: "Assigned students",
+      reviews: "Submission reviews",
+      announcements: "Announcements"
+    })[page] || "OJT Track";
+    const pageSubtitle = page => ({
+      dashboard: state.role === "supervisor" ? "Review student activity and keep placements on track." : "A clear view of your hours, attendance, and next steps.",
+      attendance: "Record your day and review your attendance history.",
+      reports: "Share what you worked on and what you learned.",
+      absences: "Notify your supervisor and follow request decisions.",
+      documents: "Keep required OJT files organized in one place.",
+      media: "A dated record of your placement activities.",
+      progress: "Track your contract period and required OJT hours.",
+      students: "Monitor the students assigned to your office.",
+      reviews: "Review student reports and absence requests.",
+      announcements: "Share an update with your assigned students."
+    })[page] || "";
+
+    function renderLogin() {
+      app.innerHTML = `
+        <main class="auth-page">
+          <section class="auth-brand" aria-label="About OJT Track">
+            <div class="brand-lockup">
+              <img src="assets/zppsu-seal.png" alt="ZPPSU seal">
+              <div><strong>OJT Track</strong><span>Zamboanga Peninsula Polytechnic State University</span></div>
+            </div>
+            <div class="brand-copy">
+              <p class="eyebrow">A better way to stay on track</p>
+              <h1>Your OJT journey, organized.</h1>
+              <p>One place to follow your hours, share daily progress, and keep important placement documents close at hand.</p>
+              <ul class="brand-points">
+                <li><span class="point-mark">1</span>Attendance and hour tracking</li>
+                <li><span class="point-mark">2</span>Reports and supervisor reviews</li>
+                <li><span class="point-mark">3</span>Documents and progress updates</li>
+              </ul>
+            </div>
+            <div class="brand-footer">College of Information and Computing Sciences · Zamboanga City</div>
+          </section>
+          <section class="auth-side">
+            <div class="auth-card">
+              <p class="eyebrow" style="color:var(--maroon)">Welcome to OJT Track</p>
+              <h2>${state.registering ? "Create your account" : "Sign in to continue"}</h2>
+              <p class="auth-intro">Choose your account type to open the matching ${state.registering ? "registration" : "dashboard"} experience.</p>
+              <div class="role-switch" aria-label="Account type">
+                <button type="button" data-role="student" aria-pressed="${state.role === "student"}">Student</button>
+                <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Coordinator / supervisor</button>
+              </div>
+              <form id="auth-form">
+                ${state.registering ? `
+                  <label class="field"><span>Full name</span><input name="name" autocomplete="name" placeholder="Your full name" required></label>
+                  ${state.role === "supervisor" ? `
+                    <label class="field"><span>Employee ID</span><input name="employeeId" placeholder="Employee ID" required></label>
+                    <label class="field"><span>Position / department</span><input name="department" placeholder="e.g. OJT Coordinator, CICS" required></label>
+                    <label class="field"><span>Authorization document</span><input name="authorization" type="file" accept=".pdf,image/*"><small class="field-hint">Demo only. Files are not uploaded or saved.</small></label>
+                  ` : `
+                    <label class="field"><span>Student ID</span><input name="studentId" placeholder="Student ID" required></label>
+                    <label class="field"><span>Course, year and section</span><input name="course" placeholder="e.g. BSIT 4A" required></label>
+                    <label class="field"><span>Company / organization</span><input name="company" placeholder="Placement organization"></label>
+                  `}
+                  <label class="field"><span>Email address</span><input name="email" type="email" autocomplete="email" placeholder="name@example.com" required></label>
+                  <label class="field"><span>Create password</span><input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" required></label>
+                ` : `
+                  <label class="field"><span>Email or ID</span><input name="email" autocomplete="username" placeholder="${state.role === "student" ? "Student ID or school email" : "Employee ID or official email"}" required></label>
+                  <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+                `}
+                <button class="btn btn-block" type="submit">${state.registering ? "Create demo account" : "Continue to dashboard"} <span aria-hidden="true">→</span></button>
+              </form>
+              <p class="auth-switch">${state.registering ? "Already have an account?" : "New to OJT Track?"} <button class="text-button" type="button" data-action="toggle-register">${state.registering ? "Sign in" : "Create an account"}</button></p>
+              <div class="demo-note"><strong>Front-end prototype:</strong> sign-in and registration are for demonstration only. No account is created, and no data or files are sent to a server.</div>
+            </div>
+          </section>
+        </main>`;
+    }
+
+    function pageHeader(actions = "") {
+      return `<div class="page-heading"><div><h1>${pageTitle(state.page)}</h1><p>${pageSubtitle(state.page)}</p></div><div class="heading-actions">${actions}</div></div>`;
+    }
+    function statCard(label, value, foot) {
+      return `<article class="card stat-card"><span class="stat-label">${label}</span><strong class="stat-value">${value}</strong><span class="stat-foot">${foot}</span></article>`;
+    }
+    function progressCard() {
+      return `<article class="card">
+        <div class="card-head"><h2>OJT hour progress</h2>${statusPill(hoursLeft() === 0 ? "Completed" : "In progress")}</div>
+        <p class="muted small">Keep your daily records up to date to track your completion.</p>
+        <div class="progress-head"><strong>${hoursDone().toFixed(1)} hours completed</strong><strong>${progress()}%</strong></div>
+        <div class="progress-track" role="progressbar" aria-label="OJT hours completed" aria-valuenow="${progress()}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:${progress()}%"></div></div>
+        <div class="progress-meta"><span>${hoursLeft().toFixed(1)} hours remaining</span><span>${state.requiredHours} hours required</span></div>
+      </article>`;
+    }
+    function todayCard() {
+      const active = Boolean(state.clockIn);
+      return `<article class="card today-card">
+        <div class="card-head"><h2>Today's attendance</h2>${statusPill(active ? "Timed in" : "Not started")}</div>
+        <div class="today-time">${active ? escapeHTML(state.clockIn) : "--:--"}</div>
+        <div class="today-date">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${active ? ` · Time in recorded` : " · Ready when you are"}</div>
+        <div class="button-row"><button class="btn" type="button" data-action="time-in" ${active ? "disabled" : ""}>Time in</button><button class="btn btn-quiet" type="button" data-action="time-out" ${active ? "" : "disabled"}>Time out</button></div>
+      </article>`;
+    }
+    function activityCard() {
+      const entries = [
+        ...state.reports.slice(0, 2).map(item => ({ title: "Daily report submitted", detail: `${item.date} · ${item.task}` })),
+        ...state.absences.slice(0, 1).map(item => ({ title: "Absence request updated", detail: `${item.date} · ${item.status}` }))
+      ];
+      return `<article class="card"><div class="card-head"><h2>Recent activity</h2><span class="muted small">Latest updates</span></div>
+        <div class="activity-list">${entries.length ? entries.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.detail)}</span></div></div>`).join("") : `<p class="empty-state">No recent activity yet.</p>`}</div></article>`;
+    }
+    function studentDashboard() {
+      return `${pageHeader()}<section class="grid stats-grid">
+        ${statCard("Hours completed", hoursDone().toFixed(1), "Across recorded shifts")}
+        ${statCard("Hours remaining", hoursLeft().toFixed(1), "Until your required total")}
+        ${statCard("Required hours", state.requiredHours, "Your current OJT target")}
+        ${statCard("Reports submitted", state.reports.length, "Daily activity updates")}
+      </section>
+      <section class="grid content-grid"><div class="grid">${progressCard()}${activityCard()}</div><div class="grid">${todayCard()}<article class="card"><div class="card-head"><h2>Next steps</h2></div><ul class="checklist"><li><span>Log today's attendance</span>${statusPill(state.clockIn ? "In progress" : "To do")}</li><li><span>Submit your daily report</span>${statusPill("Reminder")}</li><li><span>Check your required documents</span>${statusPill("Review")}</li></ul></article></div></section>`;
+    }
+    function supervisorDashboard() {
+      const pending = state.reviews.filter(item => item.status === "Pending").length;
+      const active = state.students.filter(item => item.status === "Active").length;
+      const absent = state.students.filter(item => item.status === "Absent").length;
+      const near = state.students.filter(item => item.status === "Near completion").length;
+      return `${pageHeader(`<button class="btn btn-quiet" data-nav="students">View student list</button>`)}
+        <section class="grid stats-grid">${statCard("Total students", state.students.length, "Assigned to your office")}${statCard("Active placements", active, "Currently on placement")}${statCard("Absent today", absent, "Check attendance details")}${statCard("Pending reviews", pending, "Reports and requests to review")}</section>
+        <section class="grid content-grid"><article class="card"><div class="card-head"><h2>Student progress</h2><span class="muted small">${near} near completion</span></div>${studentsTable(false)}</article>
+        <article class="card"><div class="card-head"><h2>Needs your attention</h2></div><div class="activity-list">${state.reviews.filter(item => item.status === "Pending").map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.type)} · ${escapeHTML(item.student)}</strong><span>${escapeHTML(item.detail)}</span></div></div>`).join("") || `<p class="empty-state">You're all caught up.</p>`}<button class="btn btn-quiet" data-nav="reviews">Open reviews</button></div></article></section>`;
+    }
+    function attendanceTable() {
+      const rows = [...state.attendance].reverse();
+      return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th><th>Note</th></tr></thead><tbody>${rows.map(item => `<tr><td>${escapeHTML(item.date)}</td><td>${escapeHTML(item.in)}</td><td>${escapeHTML(item.out)}</td><td>${Number(item.hours).toFixed(2)}</td><td>${statusPill(item.note)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty-state">No attendance records yet.</td></tr>`}</tbody></table></div>`;
+    }
+    function attendancePage() {
+      return `${pageHeader(`<button class="btn btn-quiet" data-action="print">Print / save DTR</button>`)}
+        <section class="grid stats-grid">${statCard("Hours completed", hoursDone().toFixed(1), "Total recorded")}${statCard("Hours remaining", hoursLeft().toFixed(1), "Of required hours")}${statCard("Recorded shifts", state.attendance.length, "Attendance entries")}${statCard("Current status", state.clockIn ? "On shift" : "Off shift", "Today's time record")}</section>
+        <section class="grid content-grid"><div class="grid">${todayCard()}<article class="card"><div class="card-head"><h2>Attendance history</h2><span class="muted small">${state.attendance.length} records</span></div>${attendanceTable()}</article></div>${progressCard()}</section>`;
+    }
+    function reportsPage() {
+      return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Submit a daily report</h2></div><div class="callout">Add a brief summary of your tasks and learning for the day. Your supervisor can review your submission.</div>
+        <form id="report-form" class="form-grid"><label class="field"><span>Date of report</span><input name="date" type="date" value="${todayISO()}" required></label><label class="field"><span>Activity photo (optional)</span><input name="photo" type="file" accept="image/*"><small class="field-hint">Prototype only: selected files are not uploaded.</small></label><label class="field full"><span>Tasks performed</span><textarea name="task" placeholder="What did you work on today?" required></textarea></label><label class="field"><span>Skills learned</span><textarea name="skills" placeholder="What new skills or tools did you use?"></textarea></label><label class="field"><span>Challenges and reflection</span><textarea name="reflection" placeholder="Challenges, remarks, or reflection"></textarea></label><div class="form-actions full"><button class="btn" type="submit">Submit report</button></div></form></article>
+        <article class="card"><div class="card-head"><h2>Report history</h2></div>${state.reports.length ? `<div class="activity-list">${state.reports.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.task)}</strong><span>${escapeHTML(item.date)} · ${statusPill(item.status)}</span></div></div>`).join("")}</div>` : `<p class="empty-state">Your submitted reports will appear here.</p>`}</article></section>`;
+    }
+    function absencesPage() {
+      return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Notify your supervisor</h2></div><div class="callout">Send an absence request with a reason and any supporting details. Requests are marked pending until reviewed.</div>
+        <form id="absence-form"><div class="form-grid"><label class="field"><span>Absence date</span><input name="date" type="date" required></label><label class="field"><span>Reason</span><select name="reason"><option>Medical</option><option>Family emergency</option><option>School activity</option><option>Other</option></select></label><label class="field full"><span>Explanation / remarks</span><textarea name="remarks" placeholder="Share any details your supervisor should know"></textarea></label><label class="field full"><span>Supporting document (optional)</span><input name="attachment" type="file" accept=".pdf,image/*"><small class="field-hint">Prototype only: attachments stay on your device and are not uploaded.</small></label></div><div class="form-actions"><button class="btn" type="submit">Submit absence request</button></div></form></article>
+        <article class="card"><div class="card-head"><h2>Absence history</h2></div>${state.absences.length ? `<div class="activity-list">${state.absences.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.reason)}</strong><span>${escapeHTML(item.date)} · ${statusPill(item.status)}</span></div></div>`).join("")}</div>` : `<p class="empty-state">No absence requests yet.</p>`}</article></section>`;
+    }
+    function documentsPage() {
+      const docs = ["Resume", "Certificate of Registration (COR)", "Medical certificate", "School endorsement letter", "Company profile", "Organizational chart", "Other OJT requirements"];
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Required documents</h2><span class="muted small">Demo checklist</span></div><div class="callout">This prototype shows the document workflow only. Uploaded files are not stored or verified.</div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Status</th><th>File</th><th>Action</th></tr></thead><tbody>${docs.map((doc, index) => `<tr><td>${doc}</td><td>${statusPill(index < 2 ? "On file (demo)" : "Not uploaded")}</td><td>${index < 2 ? "sample-document.pdf" : "—"}</td><td><label class="text-button">Choose file<input class="sr-only" type="file" aria-label="Upload ${doc}" data-upload="${doc}" accept=".pdf,image/*"></label></td></tr>`).join("")}</tbody></table></div></article>`;
+    }
+    function mediaPage() {
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Placement highlights</h2><label class="btn btn-quiet">Add photos / videos<input class="sr-only" type="file" accept="image/*,video/*" multiple data-upload="media"></label></div><p class="muted small" style="margin:-6px 0 17px">Organize activity evidence by date and keep captions with each upload. Uploading is disabled in this front-end demo.</p><div class="media-grid"><div class="media-tile"><div><strong>Team onboarding</strong><span>Nov 26 · Office orientation</span></div></div><div class="media-tile"><div><strong>Project work</strong><span>Nov 28 · Development team</span></div></div><div class="media-tile"><div><strong>Weekly check-in</strong><span>Nov 30 · Supervisor meeting</span></div></div></div></article>`;
+    }
+    function progressPage() {
+      return `${pageHeader()}<section class="grid content-grid"><div class="grid">${progressCard()}<article class="card"><div class="card-head"><h2>Contract timeline</h2>${statusPill("In progress")}</div><div class="form-grid"><div><span class="muted small">Contract start</span><p><strong>September 1, 2026</strong></p></div><div><span class="muted small">Contract end</span><p><strong>December 18, 2026</strong></p></div><div><span class="muted small">Daily schedule</span><p><strong>Monday-Friday, 8:00 AM-5:00 PM</strong></p></div><div><span class="muted small">Estimated completion</span><p><strong>Based on recorded hours</strong></p></div></div></article></div><article class="card"><div class="card-head"><h2>Completion checklist</h2></div><ul class="checklist"><li><span>Required OJT hours</span>${statusPill(progress() >= 100 ? "Complete" : "In progress")}</li><li><span>Daily activity reports</span>${statusPill("In progress")}</li><li><span>Required documents</span>${statusPill("Review")}</li><li><span>Supervisor final review</span>${statusPill("Pending")}</li></ul></article></section>`;
+    }
+    function studentsTable(showActions = true) {
+      return `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th>${showActions ? "<th>Action</th>" : ""}</tr></thead><tbody>${state.students.map((student, index) => `<tr><td><strong>${escapeHTML(student.name)}</strong><br><span class="muted small">${escapeHTML(student.id)}</span></td><td>${escapeHTML(student.course)}</td><td><span>${student.hours}/${state.requiredHours} h</span><div class="progress-track" style="height:5px;margin-top:6px"><div class="progress-fill" style="width:${Math.min(100, student.hours / state.requiredHours * 100)}%"></div></div></td><td>${statusPill(student.status)}</td>${showActions ? `<td><button class="btn btn-quiet" data-action="student-detail" data-index="${index}">View</button></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    }
+    function studentsPage() {
+      return `${pageHeader(`<button class="btn btn-quiet" data-action="export-students">Export list</button>`)}<article class="card"><div class="card-head"><h2>Assigned OJT students</h2><span class="muted small">${state.students.length} students</span></div><label class="field"><span>Search students</span><input type="search" id="student-search" placeholder="Search by name, ID, or course"></label><div id="students-table">${studentsTable()}</div></article>`;
+    }
+    function reviewsPage() {
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.filter(item => item.status === "Pending").length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map((item, index) => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}</td><td>${item.status === "Pending" ? `<div class="table-actions"><button class="btn" data-review="${index}:Approved">Approve</button><button class="btn btn-danger" data-review="${index}:Rejected">Reject</button></div>` : statusPill(item.status)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions yet.</td></tr>`}</tbody></table></div></article>`;
+    }
+    function announcementsPage() {
+      return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Share an announcement</h2></div><form id="announcement-form"><label class="field"><span>Message for assigned students</span><textarea name="message" placeholder="Write an update or reminder..." required></textarea></label><button class="btn" type="submit">Publish announcement</button></form></article><article class="card"><div class="card-head"><h2>Recent announcements</h2></div><div class="activity-list">${state.announcements.map(message => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(message)}</strong><span>Posted just now · Visible in this demo</span></div></div>`).join("")}</div></article></section>`;
+    }
+    const pageRenderers = {
+      dashboard: () => state.role === "supervisor" ? supervisorDashboard() : studentDashboard(),
+      attendance: attendancePage,
+      reports: reportsPage,
+      absences: absencesPage,
+      documents: documentsPage,
+      media: mediaPage,
+      progress: progressPage,
+      students: studentsPage,
+      reviews: reviewsPage,
+      announcements: announcementsPage
+    };
+
+    function renderApp() {
+      if (!state.name) {
+        renderLogin();
+        return;
+      }
+      const items = navItems();
+      if (!items.some(([key]) => key === state.page)) state.page = "dashboard";
+      app.innerHTML = `
+        <header class="topbar">
+          <div class="top-lockup"><img src="assets/zppsu-seal.png" alt=""><div><strong>OJT Track</strong><span>ZPPSU internship management</span></div></div>
+          <span class="topbar-spacer"></span><span class="prototype-badge">DEMO PROTOTYPE</span>
+          <div class="user-chip"><span class="avatar" aria-hidden="true">${escapeHTML(state.name.trim().charAt(0).toUpperCase() || "U")}</span><span class="user-chip-name">${escapeHTML(state.name)} · ${state.role === "student" ? "Student" : "Supervisor"}</span></div>
+          <button type="button" class="btn" data-action="logout">Log out</button>
+        </header>
+        <div class="app-layout">
+          <nav class="sidebar" aria-label="Main navigation"><span class="side-label">${state.role === "student" ? "Student workspace" : "Supervisor workspace"}</span>
+            ${items.map(([key, label, icon]) => `<button class="side-link" type="button" data-nav="${key}" aria-current="${state.page === key ? "page" : "false"}"><span class="side-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}
+            <div class="side-note">Demo data is stored only in this browser session. This prototype does not connect to a school system.</div>
+          </nav>
+          <main class="main-content" id="main-content">${(pageRenderers[state.page] || pageRenderers.dashboard)()}</main>
+        </div>
+        <footer class="footer">OJT Track · College of Information and Computing Sciences · Front-end prototype</footer>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>`;
+    }
+    function showToast(message) {
+      const toast = document.querySelector("#toast");
+      if (!toast) return;
+      toast.textContent = message;
+      toast.hidden = false;
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => { toast.hidden = true; }, 3200);
+    }
+    function navigate(page) {
+      state.page = page;
+      renderApp();
+      document.querySelector("#main-content")?.focus({ preventScroll: true });
+    }
+    function clockOut() {
+      if (!state.clockIn) return;
+      const start = state.clockIn;
+      const end = timeNow();
+      const [inHour, inMinute] = start.split(":").map(Number);
+      const [outHour, outMinute] = end.split(":").map(Number);
+      const hours = Math.max(0, Number(((outHour * 60 + outMinute - inHour * 60 - inMinute) / 60).toFixed(2)));
+      state.attendance.push({ date: todayISO(), in: start, out: end, hours, note: hours > 8 ? "Overtime" : "On time" });
+      state.clockIn = null;
+      state.page = "attendance";
+      renderApp();
+      showToast(`Time out recorded. ${hours.toFixed(2)} hours added to your demo DTR.`);
+    }
+    function exportStudents() {
+      const rows = [["Name", "Student ID", "Course", "Hours", "Status"], ...state.students.map(student => [student.name, student.id, student.course, student.hours, student.status])];
+      const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      link.download = "ojt-students-demo.csv";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast("Demo student list exported as CSV.");
+    }
+
+    app.addEventListener("click", event => {
+      const button = event.target.closest("button, [data-review]");
+      if (!button) return;
+      if (button.dataset.role) {
+        state.role = button.dataset.role;
+        renderLogin();
+      } else if (button.dataset.nav) {
+        navigate(button.dataset.nav);
+      } else if (button.dataset.action === "toggle-register") {
+        state.registering = !state.registering;
+        renderLogin();
+      } else if (button.dataset.action === "logout") {
+        state.name = "";
+        state.email = "";
+        state.clockIn = null;
+        state.registering = false;
+        state.page = "dashboard";
+        renderLogin();
+      } else if (button.dataset.action === "time-in") {
+        if (state.clockIn) return;
+        state.clockIn = timeNow();
+        renderApp();
+        showToast(`Time in recorded at ${state.clockIn}.`);
+      } else if (button.dataset.action === "time-out") {
+        clockOut();
+      } else if (button.dataset.action === "print") {
+        window.print();
+      } else if (button.dataset.action === "export-students") {
+        exportStudents();
+      } else if (button.dataset.action === "student-detail") {
+        const student = state.students[Number(button.dataset.index)];
+        if (student) showToast(`${student.name}: ${student.hours} of ${state.requiredHours} demo hours.`);
+      } else if (button.dataset.review) {
+        const [index, status] = button.dataset.review.split(":");
+        const review = state.reviews[Number(index)];
+        if (review) {
+          review.status = status;
+          renderApp();
+          showToast(`${review.type} ${status.toLowerCase()}.`);
+        }
+      }
+    });
+    app.addEventListener("submit", event => {
+      event.preventDefault();
+      const form = event.target;
+      const data = new FormData(form);
+      if (form.id === "auth-form") {
+        state.name = String(data.get("name") || (state.role === "student" ? "Student Demo" : "Coordinator Demo")).trim();
+        state.email = String(data.get("email") || "");
+        state.registering = false;
+        state.page = "dashboard";
+        renderApp();
+        showToast("Demo session started. No credentials were sent to a server.");
+      } else if (form.id === "report-form") {
+        state.reports.unshift({ date: String(data.get("date") || todayISO()), task: String(data.get("task") || ""), status: "Pending review" });
+        state.reviews.unshift({ type: "Daily report", student: state.name, detail: String(data.get("task") || ""), status: "Pending" });
+        state.page = "reports";
+        renderApp();
+        showToast("Daily report added to this demo session.");
+      } else if (form.id === "absence-form") {
+        state.absences.unshift({ date: String(data.get("date") || todayISO()), reason: String(data.get("reason") || "Other"), status: "Pending" });
+        state.reviews.unshift({ type: "Absence request", student: state.name, detail: String(data.get("remarks") || "Request submitted"), status: "Pending" });
+        state.page = "absences";
+        renderApp();
+        showToast("Absence request added to this demo session.");
+      } else if (form.id === "announcement-form") {
+        state.announcements.unshift(String(data.get("message") || ""));
+        state.page = "announcements";
+        renderApp();
+        showToast("Announcement added to this demo session.");
+      }
+    });
+    app.addEventListener("input", event => {
+      if (event.target.id !== "student-search") return;
+      const query = event.target.value.trim().toLowerCase();
+      const filtered = state.students.filter(student => `${student.name} ${student.id} ${student.course} ${student.status}`.toLowerCase().includes(query));
+      const table = document.querySelector("#students-table");
+      if (table) table.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th><th>Action</th></tr></thead><tbody>${filtered.map(student => {
+        const index = state.students.indexOf(student);
+        return `<tr><td><strong>${escapeHTML(student.name)}</strong><br><span class="muted small">${escapeHTML(student.id)}</span></td><td>${escapeHTML(student.course)}</td><td>${student.hours}/${state.requiredHours} h<div class="progress-track" style="height:5px;margin-top:6px"><div class="progress-fill" style="width:${Math.min(100, student.hours / state.requiredHours * 100)}%"></div></div></td><td>${statusPill(student.status)}</td><td><button class="btn btn-quiet" data-action="student-detail" data-index="${index}">View</button></td></tr>`;
+      }).join("") || `<tr><td colspan="5" class="empty-state">No matching students.</td></tr>`}</tbody></table></div>`;
+    });
+    app.addEventListener("change", event => {
+      if (event.target.matches("[data-upload]") && event.target.files?.length) {
+        showToast("File selection is for preview only; this prototype does not upload or retain files.");
+      }
+    });
+
+    renderLogin();
+  </script>
+</body>
+</html>
