@@ -261,7 +261,7 @@
     .auth-logo strong { display:block; color:var(--maroon); font-size:18px; }
     .auth-logo span { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
     .auth-card .eyebrow { margin-bottom:8px; }
-    .auth-photo-credit { position:absolute; z-index:1; bottom:16px; left:clamp(16px,3vw,36px); max-width:calc(100% - 32px); margin:0; color:rgba(255,255,255,.9); font-size:12px; text-shadow:0 1px 5px rgba(0,0,0,.8); }
+    .auth-photo-credit { position:fixed; z-index:3; bottom:16px; left:clamp(16px,3vw,36px); max-width:calc(100% - 32px); margin:0; color:rgba(255,255,255,.9); font-size:12px; text-shadow:0 1px 5px rgba(0,0,0,.8); }
     .top-lockup-pair { display:flex; align-items:center; gap:8px; }
     .top-lockup-pair img { width:38px; height:38px; padding:2px; border-radius:50%; object-fit:contain; background:#fff; }
     .top-lockup-pair img + img { padding:1px; }
@@ -276,7 +276,7 @@
     .dialog-close { width:36px; height:36px; border:0; border-radius:50%; color:var(--maroon); background:var(--maroon-soft); font-size:20px; }
     dialog .form-grid { max-height:60vh; overflow-y:auto; padding-right:4px; }
     .dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:12px; }
-    @media(max-width:720px) { .auth-card{padding:24px 20px;} .profile-trigger .user-chip-name{display:none;} .app-layout{display:block;} }
+    @media(max-width:720px) { .auth-card{padding:24px 20px;} .auth-photo-credit{position:relative;z-index:1;justify-self:start;align-self:end;margin-top:8px;} .profile-trigger .user-chip-name{display:none;} .app-layout{display:block;} }
 
   </style>
 </head>
