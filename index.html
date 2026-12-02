@@ -632,7 +632,15 @@
             </button>
             <div class="profile-dropdown" id="profile-dropdown" hidden>
               <div class="menu-user"><strong>${escapeHTML(state.name)}</strong><span>${state.role === "student" ? "Student" : "Coordinator / supervisor"}</span></div>
+<<<<<<< HEAD
               ${state.user.id === "demo-student" ? "" : `<button type="button" data-action="edit-profile">Edit profile</button><button type="button" data-action="change-password">Change password</button>`}
+=======
+<<<<<<< HEAD
+              ${state.user.id === "demo-student" ? "" : `<button type="button" data-action="edit-profile">Edit profile</button><button type="button" data-action="change-password">Change password</button>`}
+=======
+              ${["demo-student", "demo-instructor"].includes(state.user.id) ? "" : `<button type="button" data-action="edit-profile">Edit profile</button><button type="button" data-action="change-password">Change password</button>`}
+>>>>>>> db70b450db2de9df5961e175f74d76aa782ce837
+>>>>>>> 0e6dd867fc14e96e56ccf0cd79502e17ca2726b7
               <button type="button" data-action="logout">Log out</button>
             </div>
           </div>
