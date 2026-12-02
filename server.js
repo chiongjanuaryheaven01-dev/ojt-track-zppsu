@@ -97,6 +97,11 @@ function createDatabase(filePath = process.env.DB_PATH || path.join(__dirname, "
       ended_at TEXT,
       hours REAL,
       note TEXT NOT NULL DEFAULT 'On time',
+      status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+      time_in_upload_id TEXT REFERENCES uploads(id) ON DELETE RESTRICT,
+      time_out_upload_id TEXT REFERENCES uploads(id) ON DELETE RESTRICT,
+      reviewer_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
       UNIQUE (user_id, work_date)
     );
     CREATE TABLE IF NOT EXISTS uploads (
@@ -104,7 +109,8 @@ function createDatabase(filePath = process.env.DB_PATH || path.join(__dirname, "
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       category TEXT NOT NULL CHECK (category IN (
         'report', 'absence', 'document', 'media', 'profile-photo', 'resume', 'cor',
-        'medical-certificate', 'employee-id', 'designation-letter', 'memo', 'other-authorization'
+        'medical-certificate', 'employee-id', 'designation-letter', 'memo', 'other-authorization',
+        'attendance'
       )),
       original_name TEXT NOT NULL,
       storage_name TEXT NOT NULL UNIQUE,
@@ -165,6 +171,55 @@ function createDatabase(filePath = process.env.DB_PATH || path.join(__dirname, "
   const attendanceColumns = new Set(db.prepare("PRAGMA table_info(attendance)").all().map(column => column.name));
   if (!attendanceColumns.has("started_at")) db.exec("ALTER TABLE attendance ADD COLUMN started_at TEXT");
   if (!attendanceColumns.has("ended_at")) db.exec("ALTER TABLE attendance ADD COLUMN ended_at TEXT");
+  if (!attendanceColumns.has("status")) {
+    db.exec("ALTER TABLE attendance ADD COLUMN status TEXT NOT NULL DEFAULT 'Approved' CHECK (status IN ('Pending', 'Approved', 'Rejected'))");
+  }
+  if (!attendanceColumns.has("time_in_upload_id")) {
+    db.exec("ALTER TABLE attendance ADD COLUMN time_in_upload_id TEXT REFERENCES uploads(id) ON DELETE RESTRICT");
+  }
+  if (!attendanceColumns.has("time_out_upload_id")) {
+    db.exec("ALTER TABLE attendance ADD COLUMN time_out_upload_id TEXT REFERENCES uploads(id) ON DELETE RESTRICT");
+  }
+  if (!attendanceColumns.has("reviewer_id")) {
+    db.exec("ALTER TABLE attendance ADD COLUMN reviewer_id TEXT REFERENCES users(id) ON DELETE SET NULL");
+  }
+  if (!attendanceColumns.has("reviewed_at")) db.exec("ALTER TABLE attendance ADD COLUMN reviewed_at TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS attendance_review_queue ON attendance(status, work_date)");
+  const uploadsTable = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'uploads'").get();
+  if (!uploadsTable.sql.includes("'attendance'")) {
+    db.exec("PRAGMA foreign_keys = OFF");
+    db.exec("BEGIN");
+    try {
+      db.exec(`
+        CREATE TABLE uploads_new (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          category TEXT NOT NULL CHECK (category IN (
+            'report', 'absence', 'document', 'media', 'profile-photo', 'resume', 'cor',
+            'medical-certificate', 'employee-id', 'designation-letter', 'memo', 'other-authorization',
+            'attendance'
+          )),
+          original_name TEXT NOT NULL,
+          storage_name TEXT NOT NULL UNIQUE,
+          mime_type TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          caption TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO uploads_new (id, user_id, category, original_name, storage_name, mime_type, size, caption, created_at)
+        SELECT id, user_id, category, original_name, storage_name, mime_type, size, caption, created_at FROM uploads;
+        DROP TABLE uploads;
+        ALTER TABLE uploads_new RENAME TO uploads;
+        CREATE INDEX IF NOT EXISTS uploads_by_user_date ON uploads(user_id, created_at);
+      `);
+      db.exec("COMMIT");
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      db.exec("PRAGMA foreign_keys = ON");
+    }
+  }
   db.exec(`
     UPDATE attendance
     SET started_at = work_date || 'T' || time_in || ':00'
@@ -182,15 +237,6 @@ function nowIso() {
 
 function localDate(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: process.env.APP_TIMEZONE || "Asia/Manila" }).format(date);
-}
-
-function localTime(date = new Date()) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: process.env.APP_TIMEZONE || "Asia/Manila",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).format(date);
 }
 
 function sendError(res, status, message) {
@@ -224,6 +270,16 @@ function validDate(value, label) {
     throw error;
   }
   return date;
+}
+
+function validTime(value, label) {
+  const time = requiredText(value, label, 5);
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    const error = new Error(`${label} must be a valid 24-hour HH:MM time.`);
+    error.status = 400;
+    throw error;
+  }
+  return time;
 }
 
 async function passwordHash(password, salt) {
@@ -291,6 +347,7 @@ function cleanFilename(filename) {
 function allowedMimeForCategory(category, mimeType) {
   const imageOrPdf = mimeType === "application/pdf" || mimeType.startsWith("image/");
   if (category === "profile-photo") return ["image/jpeg", "image/png", "image/webp"].includes(mimeType);
+  if (category === "attendance") return ["image/jpeg", "image/png", "image/webp"].includes(mimeType);
   if (["report", "absence", "document", "profile-photo", "resume", "cor", "medical-certificate",
     "employee-id", "designation-letter", "memo", "other-authorization"].includes(category)) {
     return imageOrPdf && ALLOWED_MIME_TYPES.has(mimeType);
@@ -332,10 +389,13 @@ function isUniqueConstraint(error) {
 
 function createApp(options = {}) {
   const db = options.db || createDatabase(options.dbPath);
+  const demoContractStart = localDate(new Date(Date.now() - 365 * 24 * 60 * 60 * 1000));
+  const demoContractEnd = localDate(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000));
   const insertDemoAccount = db.prepare(`
     INSERT OR IGNORE INTO users (id, full_name, email, password_hash, password_salt, role, status,
-                                 student_id, employee_id, course, position, department, supervisor_id, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)
+                                 student_id, employee_id, course, position, department, supervisor_id,
+                                 contract_start, contract_end, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const account of DEMO_ACCOUNTS) {
     const salt = crypto.randomBytes(16).toString("hex");
@@ -344,9 +404,16 @@ function createApp(options = {}) {
       account.id, account.name, account.email, hash, salt, account.role,
       account.studentId || null, account.employeeId || null, account.course || "",
       account.position || "", account.department || "",
-      account.id === "demo-student" ? "demo-instructor" : null, nowIso()
+      account.id === "demo-student" ? "demo-instructor" : null,
+      account.id === "demo-student" ? demoContractStart : null,
+      account.id === "demo-student" ? demoContractEnd : null,
+      nowIso()
     );
   }
+  db.prepare(`
+    UPDATE users SET contract_start = COALESCE(contract_start, ?), contract_end = COALESCE(contract_end, ?)
+    WHERE id = 'demo-student'
+  `).run(demoContractStart, demoContractEnd);
   const uploadDir = options.uploadDir || process.env.UPLOAD_DIR || path.join(__dirname, "data", "uploads");
   const publicDir = options.publicDir || __dirname;
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -645,7 +712,8 @@ function createApp(options = {}) {
   api.get("/bootstrap", authenticate, (req, res) => {
     const user = req.user;
     const attendanceRows = db.prepare(`
-      SELECT id, work_date, time_in, time_out, hours, note
+      SELECT id, work_date, time_in, time_out, hours, note, status,
+             time_in_upload_id, time_out_upload_id
       FROM attendance WHERE user_id = ? ORDER BY work_date DESC
     `).all(user.id);
     const reportRows = db.prepare(`
@@ -679,7 +747,8 @@ function createApp(options = {}) {
       user,
       clockIn: openShift ? openShift.time_in : null,
       attendance: attendanceRows.map(row => ({
-        id: row.id, date: row.work_date, in: row.time_in, out: row.time_out, hours: row.hours, note: row.note
+        id: row.id, date: row.work_date, in: row.time_in, out: row.time_out, hours: row.hours, note: row.note,
+        status: row.status, timeInUploadId: row.time_in_upload_id, timeOutUploadId: row.time_out_upload_id
       })),
       reports: reportRows.map(row => ({
         id: row.id, date: row.report_date, task: row.tasks, skills: row.skills, reflection: row.reflection,
@@ -700,7 +769,7 @@ function createApp(options = {}) {
       result.students = db.prepare(`
         SELECT id, full_name AS name, student_id AS studentId, course, company,
                supervisor_id AS supervisorId,
-               ROUND(COALESCE((SELECT SUM(hours) FROM attendance WHERE user_id = users.id), 0), 2) AS hours,
+               ROUND(COALESCE((SELECT SUM(hours) FROM attendance WHERE user_id = users.id AND status = 'Approved'), 0), 2) AS hours,
                CASE WHEN EXISTS (
                  SELECT 1 FROM attendance WHERE user_id = users.id AND work_date = ? AND time_out IS NULL
                ) THEN 'On shift'
@@ -712,6 +781,16 @@ function createApp(options = {}) {
         ORDER BY full_name
       `).all(localDate(), localDate(), user.id);
       result.reviews = [
+        ...db.prepare(`
+          SELECT attendance.id, 'attendance' AS type, users.full_name AS student,
+                 attendance.work_date || ' · Time in ' || attendance.time_in ||
+                   CASE WHEN attendance.time_out IS NULL THEN '' ELSE ' · Time out ' || attendance.time_out END AS detail,
+                 attendance.status AS reviewStatus, attendance.work_date AS created_at,
+                 attendance.time_in_upload_id AS timeInUploadId,
+                 attendance.time_out_upload_id AS timeOutUploadId
+          FROM attendance JOIN users ON users.id = attendance.user_id
+          WHERE users.supervisor_id = ? AND attendance.status = 'Pending'
+        `).all(user.id),
         ...db.prepare(`
           SELECT reports.id, 'report' AS type, users.full_name AS student, reports.tasks AS detail,
                  reports.status AS reviewStatus, reports.created_at
@@ -725,7 +804,10 @@ function createApp(options = {}) {
           FROM absences JOIN users ON users.id = absences.user_id
           WHERE users.supervisor_id = ? AND absences.status = 'Pending'
         `).all(user.id)
-      ].map(row => ({ id: row.id, type: row.type, student: row.student, detail: row.detail, status: row.reviewStatus }));
+      ].map(row => ({
+        id: row.id, type: row.type, student: row.student, detail: row.detail, status: row.reviewStatus,
+        timeInUploadId: row.timeInUploadId || null, timeOutUploadId: row.timeOutUploadId || null
+      }));
       result.studentReports = db.prepare(`
         SELECT reports.id, reports.report_date AS date, reports.tasks AS task, reports.skills,
                reports.reflection, reports.status, reports.upload_id AS uploadId,
@@ -812,38 +894,84 @@ function createApp(options = {}) {
     }
   });
 
-  api.post("/attendance/time-in", authenticate, allowRole("student"), (req, res, next) => {
+  const attendanceUpload = uploadMiddleware.single("photo");
+  const cleanupRejectedAttendancePhoto = (req, res, next) => {
+    res.on("finish", () => {
+      if (res.statusCode >= 400 && req.file) fs.rmSync(req.file.path, { force: true });
+    });
+    next();
+  };
+  const submitAttendance = type => async (req, res, next) => {
     try {
+      if (req.body.confirmed !== "true") return sendError(res, 400, "Confirm that the attendance details are accurate.");
       const date = validDate(req.body.date, "Attendance date");
-      const now = new Date();
-      if (date !== localDate(now)) return sendError(res, 400, "Time in can only be recorded for today.");
-      const id = crypto.randomUUID();
-      const time = localTime();
-      db.prepare("INSERT INTO attendance (id, user_id, work_date, time_in, started_at) VALUES (?, ?, ?, ?, ?)")
-        .run(id, req.user.id, date, time, now.toISOString());
-      return res.status(201).json({ id, date, time });
+      const time = validTime(req.body.time, "Attendance time");
+      if (!req.user.contractStart || !req.user.contractEnd) {
+        return sendError(res, 400, "Set both contract dates in your profile before submitting attendance.");
+      }
+      if (date < req.user.contractStart || date > req.user.contractEnd) {
+        return sendError(res, 400, "Attendance date must fall within your contract dates.");
+      }
+      if (date > localDate()) return sendError(res, 400, "Attendance cannot be submitted for a future date.");
+      if (!req.file) return sendError(res, 400, "A photo is required for every attendance submission.");
+      if (!allowedMimeForCategory("attendance", req.file.mimetype) || !await hasValidSignature(req.file)) {
+        return sendError(res, 415, "Choose a valid JPEG, PNG, or WebP photo.");
+      }
+
+      const timeMinutes = value => {
+        const [hours, minutes] = value.split(":").map(Number);
+        return hours * 60 + minutes;
+      };
+      const submittedAt = nowIso();
+      db.exec("BEGIN");
+      let id;
+      const uploadId = crypto.randomUUID();
+      db.prepare(`
+        INSERT INTO uploads (id, user_id, category, original_name, storage_name, mime_type, size, created_at)
+        VALUES (?, ?, 'attendance', ?, ?, ?, ?, ?)
+      `).run(uploadId, req.user.id, cleanFilename(req.file.originalname), req.file.filename,
+        req.file.mimetype, req.file.size, submittedAt);
+
+      if (type === "time-in") {
+        id = crypto.randomUUID();
+        db.prepare(`
+          INSERT INTO attendance (id, user_id, work_date, time_in, started_at, time_in_upload_id, status)
+          VALUES (?, ?, ?, ?, ?, ?, 'Pending')
+        `).run(id, req.user.id, date, time, `${date}T${time}:00`, uploadId);
+      } else {
+        const row = db.prepare(`
+          SELECT id, time_in FROM attendance
+          WHERE user_id = ? AND work_date = ? AND time_out IS NULL
+        `).get(req.user.id, date);
+        if (!row) {
+          db.exec("ROLLBACK");
+          return sendError(res, 409, "Submit time in for this date before submitting time out.");
+        }
+        if (timeMinutes(time) <= timeMinutes(row.time_in)) {
+          db.exec("ROLLBACK");
+          return sendError(res, 400, "Time out must be later than time in on the selected date.");
+        }
+        id = row.id;
+        const hours = Number(((timeMinutes(time) - timeMinutes(row.time_in)) / 60).toFixed(2));
+        const note = hours > 8 ? "Overtime" : "On time";
+        db.prepare(`
+          UPDATE attendance SET time_out = ?, ended_at = ?, hours = ?, note = ?,
+            time_out_upload_id = ?, status = 'Pending', reviewer_id = NULL, reviewed_at = NULL
+          WHERE id = ?
+        `).run(time, `${date}T${time}:00`, hours, note, uploadId, id);
+      }
+      db.exec("COMMIT");
+      return res.status(201).json({ id, date, time, type, status: "Pending" });
     } catch (error) {
-      if (isUniqueConstraint(error)) return sendError(res, 409, "Attendance has already been recorded for this date.");
+      if (db.isTransaction) db.exec("ROLLBACK");
+      if (isUniqueConstraint(error)) return sendError(res, 409, "Attendance has already been submitted for this date.");
       return next(error);
     }
-  });
-
-  api.post("/attendance/time-out", authenticate, allowRole("student"), (req, res) => {
-    const date = validDate(req.body.date, "Attendance date");
-    if (date !== localDate()) return sendError(res, 400, "Time out can only be recorded for today's attendance.");
-    const row = db.prepare("SELECT id, time_in, started_at FROM attendance WHERE user_id = ? AND work_date = ? AND time_out IS NULL")
-      .get(req.user.id, date);
-    if (!row) return sendError(res, 409, "There is no open attendance record for today.");
-    const now = new Date();
-    const start = new Date(row.started_at || `${date}T${row.time_in}:00`);
-    if (Number.isNaN(start.getTime()) || now < start) return sendError(res, 409, "The attendance start time is invalid.");
-    const end = localTime(now);
-    const hours = Number(((now.getTime() - start.getTime()) / 3_600_000).toFixed(2));
-    const note = hours > 8 ? "Overtime" : "On time";
-    db.prepare("UPDATE attendance SET time_out = ?, ended_at = ?, hours = ?, note = ? WHERE id = ?")
-      .run(end, now.toISOString(), hours, note, row.id);
-    return res.json({ date, time: end, hours, note });
-  });
+  };
+  api.post("/attendance/time-in", authenticate, allowRole("student"), attendanceUpload,
+    cleanupRejectedAttendancePhoto, submitAttendance("time-in"));
+  api.post("/attendance/time-out", authenticate, allowRole("student"), attendanceUpload,
+    cleanupRejectedAttendancePhoto, submitAttendance("time-out"));
 
   api.post("/reports", authenticate, allowRole("student"), (req, res, next) => {
     try {
@@ -965,7 +1093,7 @@ function createApp(options = {}) {
   api.patch("/reviews/:type/:id", authenticate, allowRole("supervisor"), (req, res) => {
     const { type, id } = req.params;
     const status = req.body.status;
-    if (!["report", "absence"].includes(type) || !["Approved", "Rejected"].includes(status)) {
+    if (!["report", "absence", "attendance"].includes(type) || !["Approved", "Rejected"].includes(status)) {
       return sendError(res, 400, "Choose a valid review decision.");
     }
     const remarks = optionalText(req.body.remarks, "Supervisor remarks", 2000);
@@ -976,12 +1104,18 @@ function createApp(options = {}) {
         WHERE id = ? AND status = 'Pending review'
           AND user_id IN (SELECT id FROM users WHERE supervisor_id = ?)
       `).run(status, req.user.id, nowIso(), id, req.user.id);
-    } else {
+    } else if (type === "absence") {
       result = db.prepare(`
         UPDATE absences SET status = ?, supervisor_remarks = ?, reviewer_id = ?, reviewed_at = ?
         WHERE id = ? AND status = 'Pending'
           AND user_id IN (SELECT id FROM users WHERE supervisor_id = ?)
       `).run(status, remarks, req.user.id, nowIso(), id, req.user.id);
+    } else {
+      result = db.prepare(`
+        UPDATE attendance SET status = ?, reviewer_id = ?, reviewed_at = ?
+        WHERE id = ? AND status = 'Pending'
+          AND user_id IN (SELECT id FROM users WHERE supervisor_id = ?)
+      `).run(status, req.user.id, nowIso(), id, req.user.id);
     }
     if (!result.changes) return sendError(res, 404, "Pending submission not found for your assigned students.");
     return res.json({ id, type, status });
@@ -1005,7 +1139,8 @@ function createApp(options = {}) {
     `).get(req.params.id, req.user.id);
     if (!student) return sendError(res, 404, "Assigned student not found.");
     const attendance = db.prepare(`
-      SELECT work_date AS date, time_in AS "in", time_out AS "out", hours, note
+      SELECT work_date AS date, time_in AS "in", time_out AS "out", hours, note, status,
+             time_in_upload_id AS timeInUploadId, time_out_upload_id AS timeOutUploadId
       FROM attendance WHERE user_id = ? ORDER BY work_date DESC
     `).all(req.params.id);
     const reports = db.prepare(`
@@ -1103,6 +1238,11 @@ function createApp(options = {}) {
     const file = db.prepare("SELECT storage_name FROM uploads WHERE id = ? AND user_id = ?")
       .get(req.params.id, req.user.id);
     if (!file) return sendError(res, 404, "File not found.");
+    const attendanceEvidence = db.prepare(`
+      SELECT 1 FROM attendance
+      WHERE time_in_upload_id = ? OR time_out_upload_id = ?
+    `).get(req.params.id, req.params.id);
+    if (attendanceEvidence) return sendError(res, 409, "Attendance photos are part of saved attendance records and cannot be removed.");
     db.prepare("DELETE FROM uploads WHERE id = ?").run(req.params.id);
     const filePath = path.join(uploadDir, file.storage_name);
     fs.rm(filePath, error => {

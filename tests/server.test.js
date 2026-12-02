@@ -95,12 +95,23 @@ async function login(baseUrl, role, identifier, password = PASSWORD) {
   });
 }
 
-test("demo student and instructor accounts are seeded, with student demo remaining read-only", async t => {
+function attendanceForm(date, time, { confirmed = true, photo = true } = {}) {
+  const form = new FormData();
+  form.set("date", date);
+  form.set("time", time);
+  form.set("confirmed", confirmed ? "true" : "false");
+  if (photo) form.append("photo", new Blob([Buffer.from([0xff, 0xd8, 0xff, 0x00])], { type: "image/jpeg" }), "attendance.jpg");
+  return form;
+}
+
+test("demo student is read-only and demo instructor can manage their account", async t => {
   const { baseUrl, db } = await startTestServer(t);
   const student = await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
   const instructor = await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD);
   assert.equal(student.response.status, 200);
   assert.equal(student.payload.user.role, "student");
+  assert.ok(student.payload.user.contractStart);
+  assert.ok(student.payload.user.contractEnd);
   assert.equal(instructor.response.status, 200);
   assert.equal(instructor.payload.user.role, "supervisor");
 
@@ -159,32 +170,120 @@ test("student accounts, sessions, and attendance persist in SQLite", async t => 
   const session = await request(baseUrl, "/api/session", { cookie: registered.cookie });
   assert.equal(session.payload.user.email, registered.payload.user.email);
 
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-  const timeIn = await request(baseUrl, "/api/attendance/time-in", {
-    method: "POST", cookie: registered.cookie, body: { date }
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  const offsetDate = (date, offset) => {
+    const result = new Date(`${date}T00:00:00Z`);
+    result.setUTCDate(result.getUTCDate() + offset);
+    return result.toISOString().slice(0, 10);
+  };
+  const yesterday = offsetDate(today, -1);
+  const outsideContract = offsetDate(today, -2);
+  const tomorrow = offsetDate(today, 1);
+  const instructor = await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD);
+  db.prepare("UPDATE users SET supervisor_id = ? WHERE id = ?").run(instructor.payload.user.id, registered.payload.user.id);
+
+  const missingDates = await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:50")
   });
-  assert.equal(timeIn.response.status, 201);
-  const startedAt = new Date(Date.now() - 60 * 60 * 1000);
-  const formattedStart = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  }).format(startedAt);
-  db.prepare("UPDATE attendance SET started_at = ?, time_in = ? WHERE id = ?")
-    .run(startedAt.toISOString(), formattedStart, timeIn.payload.id);
+  assert.equal(missingDates.response.status, 400);
+  assert.match(missingDates.payload.error, /contract dates/i);
+
+  const profileWithContract = await request(baseUrl, "/api/profile", {
+    method: "PATCH", cookie: registered.cookie,
+    body: {
+      name: "Student Example", email: registered.payload.user.email,
+      contractStart: yesterday, contractEnd: tomorrow
+    }
+  });
+  assert.equal(profileWithContract.response.status, 200);
+
   assert.equal((await request(baseUrl, "/api/attendance/time-in", {
-    method: "POST", cookie: registered.cookie, body: { date }
+    method: "POST", cookie: registered.cookie, form: attendanceForm(outsideContract, "07:50")
+  })).response.status, 400);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(tomorrow, "07:50")
+  })).response.status, 400);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:50", { confirmed: false })
+  })).response.status, 400);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:50", { photo: false })
+  })).response.status, 400);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "25:90")
+  })).response.status, 400);
+  assert.equal((await request(baseUrl, "/api/attendance/time-out", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "16:20")
   })).response.status, 409);
 
-  const timeOut = await request(baseUrl, "/api/attendance/time-out", {
-    method: "POST", cookie: registered.cookie, body: { date }
+  const timeIn = await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:50")
   });
-  assert.equal(timeOut.response.status, 200);
-  assert.ok(timeOut.payload.hours >= 0.99 && timeOut.payload.hours < 1.1);
+  assert.equal(timeIn.response.status, 201);
+  assert.equal(timeIn.payload.status, "Pending");
+  assert.equal(timeIn.payload.date, yesterday);
+  assert.equal((await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:50")
+  })).response.status, 409);
+  assert.equal((await request(baseUrl, "/api/attendance/time-out", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "07:40")
+  })).response.status, 400);
+
+  const timeInUploadId = db.prepare("SELECT time_in_upload_id FROM attendance WHERE id = ?").get(timeIn.payload.id).time_in_upload_id;
+  assert.equal((await request(baseUrl, `/api/uploads/${timeInUploadId}/content`, { cookie: registered.cookie })).response.status, 200);
+  const otherStudent = await registerStudent(baseUrl);
+  assert.equal((await request(baseUrl, `/api/uploads/${timeInUploadId}/content`, { cookie: otherStudent.cookie })).response.status, 404);
+  assert.equal((await request(baseUrl, `/api/uploads/${timeInUploadId}/content`, { cookie: instructor.cookie })).response.status, 200);
+
+  const instructorQueue = await request(baseUrl, "/api/bootstrap", { cookie: instructor.cookie });
+  const pendingTimeIn = instructorQueue.payload.reviews.find(review => review.type === "attendance");
+  assert.ok(pendingTimeIn);
+  assert.equal(pendingTimeIn.timeInUploadId, timeInUploadId);
+  assert.equal((await request(baseUrl, `/api/reviews/attendance/${timeIn.payload.id}`, {
+    method: "PATCH", cookie: instructor.cookie, body: { status: "Approved" }
+  })).response.status, 200);
+
+  const workspaceAfterTimeIn = await request(baseUrl, "/api/bootstrap", { cookie: registered.cookie });
+  assert.equal(workspaceAfterTimeIn.payload.attendance[0].status, "Approved");
+  assert.equal(workspaceAfterTimeIn.payload.attendance[0].hours, null);
+
+  const timeOut = await request(baseUrl, "/api/attendance/time-out", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(yesterday, "16:20")
+  });
+  assert.equal(timeOut.response.status, 201);
+  assert.equal(timeOut.payload.status, "Pending");
+  const pendingTimeOut = await request(baseUrl, "/api/bootstrap", { cookie: instructor.cookie });
+  const pendingAttendance = pendingTimeOut.payload.reviews.find(review => review.id === timeIn.payload.id);
+  assert.equal(pendingAttendance.timeOutUploadId, db.prepare("SELECT time_out_upload_id FROM attendance WHERE id = ?").get(timeIn.payload.id).time_out_upload_id);
+  assert.equal((await request(baseUrl, `/api/reviews/attendance/${timeIn.payload.id}`, {
+    method: "PATCH", cookie: instructor.cookie, body: { status: "Approved" }
+  })).response.status, 200);
+
   const workspace = await request(baseUrl, "/api/bootstrap", { cookie: registered.cookie });
   assert.equal(workspace.payload.attendance.length, 1);
+  assert.equal(workspace.payload.attendance[0].status, "Approved");
+  assert.equal(workspace.payload.attendance[0].hours, 8.5);
+  assert.equal((await request(baseUrl, "/api/uploads/" + workspace.payload.attendance[0].timeInUploadId, {
+    method: "DELETE", cookie: registered.cookie
+  })).response.status, 409);
   assert.equal(workspace.payload.user.requiredHours, 300);
+  const secondTimeIn = await request(baseUrl, "/api/attendance/time-in", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(today, "08:00")
+  });
+  assert.equal(secondTimeIn.response.status, 201);
+  assert.equal((await request(baseUrl, "/api/attendance/time-out", {
+    method: "POST", cookie: registered.cookie, form: attendanceForm(today, "16:00")
+  })).response.status, 201);
+  assert.equal((await request(baseUrl, `/api/reviews/attendance/${secondTimeIn.payload.id}`, {
+    method: "PATCH", cookie: instructor.cookie, body: { status: "Rejected" }
+  })).response.status, 200);
+  const afterRejection = await request(baseUrl, "/api/bootstrap", { cookie: registered.cookie });
+  assert.equal(afterRejection.payload.attendance.find(row => row.id === secondTimeIn.payload.id).status, "Rejected");
+  assert.equal(afterRejection.payload.attendance.reduce((sum, row) =>
+    sum + (row.status === "Approved" ? Number(row.hours) || 0 : 0), 0), 8.5);
   assert.equal((await request(baseUrl, "/api/announcements", { method: "POST", cookie: registered.cookie, body: { message: "no" } })).response.status, 403);
   assert.equal((await request(baseUrl, "/api/attendance/time-in", {
-    method: "POST", cookie: registered.cookie, origin: "https://untrusted.example", body: { date }
+    method: "POST", cookie: registered.cookie, origin: "https://untrusted.example", form: attendanceForm(yesterday, "07:50")
   })).response.status, 403);
 
   const updatedProfile = await request(baseUrl, "/api/profile", {
@@ -356,10 +455,22 @@ test("existing attendance rows gain precise timestamps during database upgrade",
   const legacyDb = new DatabaseSync(dbPath);
   legacyDb.exec(`
     CREATE TABLE users (id TEXT PRIMARY KEY, student_id TEXT, employee_id TEXT);
+    INSERT INTO users (id, student_id) VALUES ('user-1', 'STUDENT-1');
     CREATE TABLE attendance (
       id TEXT PRIMARY KEY, user_id TEXT, work_date TEXT, time_in TEXT, time_out TEXT, hours REAL, note TEXT
     );
     INSERT INTO attendance VALUES ('shift-1', 'user-1', '2026-12-01', '08:00', '17:00', 9, 'Overtime');
+    CREATE TABLE uploads (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, category TEXT NOT NULL CHECK (category IN (
+        'report', 'absence', 'document', 'media', 'profile-photo', 'resume', 'cor',
+        'medical-certificate', 'employee-id', 'designation-letter', 'memo', 'other-authorization'
+      )), original_name TEXT NOT NULL, storage_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL,
+      size INTEGER NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+    );
+    INSERT INTO uploads VALUES (
+      'upload-1', 'user-1', 'document', 'old.pdf', 'old-storage.pdf',
+      'application/pdf', 10, '', '2026-12-01T00:00:00.000Z'
+    );
   `);
   legacyDb.close();
 
@@ -368,7 +479,10 @@ test("existing attendance rows gain precise timestamps during database upgrade",
     migratedDb.close();
     await fs.rm(directory, { recursive: true, force: true });
   });
-  const shift = migratedDb.prepare("SELECT started_at, ended_at FROM attendance WHERE id = 'shift-1'").get();
+  const shift = migratedDb.prepare("SELECT started_at, ended_at, status FROM attendance WHERE id = 'shift-1'").get();
   assert.equal(shift.started_at, "2026-12-01T08:00:00");
   assert.equal(shift.ended_at, "2026-12-01T17:00:00");
+  assert.equal(shift.status, "Approved");
+  assert.equal(migratedDb.prepare("SELECT category FROM uploads WHERE id = 'upload-1'").get().category, "document");
+  assert.deepEqual(migratedDb.prepare("PRAGMA foreign_key_check").all(), []);
 });

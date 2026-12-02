@@ -28,7 +28,7 @@ npm test
 - The app seeds two shared demo accounts on startup. They use reserved `.test` email addresses and require no real email or institutional identity:
   - Student: `demo.student@ojttrack.test` / `StudentDemo2026!`
   - Instructor (coordinator): `demo.instructor@ojttrack.test` / `InstructorDemo2026!`
-- The demo student is read-only. The demo instructor can edit its own profile and password, but it remains a coordinator account and only has coordinator permissions.
+- The demo student is read-only and has a sample contract schedule for testing attendance. The demo instructor can edit its own profile and password, but it remains a coordinator account and only has coordinator permissions.
 - These shared credentials are for demo environments only. Do not expose them on a production deployment.
 - Students can register with their student ID, course, and password. Their account is available immediately.
 - Coordinators must submit an employee ID and official designation letter. New coordinator accounts remain locked pending a manual authorization review.
@@ -36,6 +36,7 @@ npm test
 - To reset an account password, use `npm run reset-password -- user@school.edu` in a trusted interactive terminal. The password prompt is hidden and active sessions are revoked.
 - Coordinators see unassigned students and their assigned students. A coordinator must assign a student before viewing that student's reports, attendance, or documents.
 - Instructors can browse all reports from their assigned students; resolved reports no longer appear in the pending review queue.
+- Students submit time-in and time-out separately by choosing the work date and time, attaching a photo to each entry, and confirming the details. Entries can be backdated within the contract dates but not entered for future days; both punches use the same work date. Instructors review each entry, and only approved completed shifts count toward required hours. Contract start and end dates must be set before attendance can be submitted.
 - Students can request a password reset from the sign-in page using their student ID and registered email. The assigned instructor receives an in-app notification, reviews the request, and can deny it or set a temporary password. The instructor must verify the student's identity and share the temporary password through a trusted channel outside the app. Students must change it at their next sign-in. Existing passwords cannot be viewed or recovered, and reset notifications are not sent by email.
 - Sessions use HTTP-only, same-site cookies and passwords are stored as scrypt hashes.
 

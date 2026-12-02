@@ -331,7 +331,8 @@
       ["announcements", "Announcements", "▤"]
     ];
     const navItems = () => state.role === "supervisor" ? supervisorNav : studentNav;
-    const hoursDone = () => state.attendance.reduce((sum, item) => sum + (Number(item.hours) || 0), 0);
+    const hoursDone = () => state.attendance.reduce((sum, item) =>
+      sum + (item.status === "Approved" ? Number(item.hours) || 0 : 0), 0);
     const hoursLeft = () => Math.max(0, state.requiredHours - hoursDone());
     const progress = () => Math.min(100, Math.round(hoursDone() / state.requiredHours * 100));
     const statusClass = status => /approved|reviewed|active|completed|on time/i.test(status) ? "status-green" :
@@ -470,7 +471,7 @@
         <p class="muted small">Keep your daily records up to date to track your completion.</p>
         <div class="progress-head"><strong>${hoursDone().toFixed(1)} hours completed</strong><strong>${progress()}%</strong></div>
         <div class="progress-track" role="progressbar" aria-label="OJT hours completed" aria-valuenow="${progress()}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:${progress()}%"></div></div>
-        <div class="progress-meta"><span>${hoursLeft().toFixed(1)} hours remaining</span><span>${state.requiredHours} hours required</span></div>
+        <div class="progress-meta"><span>${hoursLeft().toFixed(1)} hours remaining</span><span>${state.requiredHours} hours required · approved shifts only</span></div>
       </article>`;
     }
     function todayCard() {
@@ -479,7 +480,7 @@
         <div class="card-head"><h2>Today's attendance</h2>${statusPill(active ? "Timed in" : "Not started")}</div>
         <div class="today-time">${active ? escapeHTML(state.clockIn) : "--:--"}</div>
         <div class="today-date">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${active ? ` · Time in recorded` : " · Ready when you are"}</div>
-        <div class="button-row"><button class="btn" type="button" data-action="time-in" ${active ? "disabled" : ""}>Time in</button><button class="btn btn-quiet" type="button" data-action="time-out" ${active ? "" : "disabled"}>Time out</button></div>
+        <div class="button-row"><button class="btn" type="button" data-nav="attendance">Submit attendance</button></div>
       </article>`;
     }
     function activityCard() {
@@ -492,7 +493,7 @@
     }
     function studentDashboard() {
       return `${pageHeader()}<section class="grid stats-grid">
-        ${statCard("Hours completed", hoursDone().toFixed(1), "Across recorded shifts")}
+        ${statCard("Hours completed", hoursDone().toFixed(1), "Approved shifts only")}
         ${statCard("Hours remaining", hoursLeft().toFixed(1), "Until your required total")}
         ${statCard("Required hours", state.requiredHours, "Your current OJT target")}
         ${statCard("Reports submitted", state.reports.length, "Daily activity updates")}
@@ -512,12 +513,25 @@
     }
     function attendanceTable() {
       const rows = [...state.attendance].reverse();
-      return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th><th>Note</th></tr></thead><tbody>${rows.map(item => `<tr><td>${escapeHTML(item.date)}</td><td>${escapeHTML(item.in)}</td><td>${escapeHTML(item.out)}</td><td>${Number(item.hours).toFixed(2)}</td><td>${statusPill(item.note)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty-state">No attendance records yet.</td></tr>`}</tbody></table></div>`;
+      return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th><th>Review status</th><th>Photos</th></tr></thead><tbody>${rows.map(item => `<tr><td>${escapeHTML(item.date)}</td><td>${escapeHTML(item.in)}</td><td>${escapeHTML(item.out || "—")}</td><td>${item.hours == null || item.status !== "Approved" ? "—" : Number(item.hours).toFixed(2)}</td><td>${statusPill(item.status)}</td><td>${item.timeInUploadId ? `<a class="clickable-link" href="/api/uploads/${encodeURIComponent(item.timeInUploadId)}/content" target="_blank" rel="noopener">Time-in</a>` : "—"}${item.timeOutUploadId ? ` · <a class="clickable-link" href="/api/uploads/${encodeURIComponent(item.timeOutUploadId)}/content" target="_blank" rel="noopener">Time-out</a>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="empty-state">No attendance records yet.</td></tr>`}</tbody></table></div>`;
     }
     function attendancePage() {
+      const contractStart = state.user.contractStart;
+      const contractEnd = state.user.contractEnd;
+      const today = todayISO();
+      const hasContractDates = Boolean(contractStart && contractEnd);
+      const latestAllowedDate = hasContractDates && contractEnd < today ? contractEnd : today;
+      const canSubmitDates = hasContractDates && contractStart <= latestAllowedDate;
+      const defaultDate = canSubmitDates ? (today < contractStart ? contractStart : latestAllowedDate) : today;
+      const contractMessage = !hasContractDates
+        ? "Add both contract dates from your profile before submitting attendance."
+        : !canSubmitDates
+          ? "Attendance can be submitted after your contract start date."
+          : "You can enter a missed time-in or time-out later by selecting the date you worked. Both times must be on that date.";
       return `${pageHeader(`<button class="btn btn-quiet" data-action="print">Print / save DTR</button>`)}
-        <section class="grid stats-grid">${statCard("Hours completed", hoursDone().toFixed(1), "Total recorded")}${statCard("Hours remaining", hoursLeft().toFixed(1), "Of required hours")}${statCard("Recorded shifts", state.attendance.length, "Attendance entries")}${statCard("Current status", state.clockIn ? "On shift" : "Off shift", "Today's time record")}</section>
-        <section class="grid content-grid"><div class="grid">${todayCard()}<article class="card"><div class="card-head"><h2>Attendance history</h2><span class="muted small">${state.attendance.length} records</span></div>${attendanceTable()}</article></div>${progressCard()}</section>`;
+        <section class="grid stats-grid">${statCard("Hours completed", hoursDone().toFixed(1), "Approved shifts only")}${statCard("Hours remaining", hoursLeft().toFixed(1), "Of required hours")}${statCard("Recorded shifts", state.attendance.length, "Attendance entries")}${statCard("Current status", state.clockIn ? "On shift" : "Off shift", "Today's time record")}</section>
+        <section class="grid content-grid"><div class="grid">${todayCard()}<article class="card"><div class="card-head"><h2>Submit a time entry</h2>${statusPill("Instructor review")}</div><div class="callout">${escapeHTML(contractMessage)} Entries are counted toward your hours only after approval.</div>
+          <form id="attendance-form" class="form-grid"><label class="field"><span>Entry type</span><select name="type" required><option value="time-in">Time in</option><option value="time-out">Time out</option></select></label><label class="field"><span>Work date</span><input name="date" type="date" value="${defaultDate}" ${canSubmitDates ? `min="${escapeHTML(contractStart)}" max="${escapeHTML(latestAllowedDate)}"` : "disabled"} required></label><label class="field"><span>Time</span><input name="time" type="time" required></label><label class="field full"><span>Photo evidence (required)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small class="field-hint">Upload a clear photo for each time-in and time-out submission. Maximum size: 20 MB.</small></label><label class="field full"><span><input name="confirmed" type="checkbox" required> I confirm these are the actual times I worked and the photo is genuine.</span></label><div class="form-actions full"><button class="btn" type="submit" ${canSubmitDates ? "" : "disabled"}>Submit for instructor review</button></div></form></article><article class="card"><div class="card-head"><h2>Attendance history</h2><span class="muted small">${state.attendance.length} records</span></div>${attendanceTable()}</article></div>${progressCard()}</section>`;
     }
     function reportsPage() {
       return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Submit a daily report</h2></div><div class="callout">Add a brief summary of your tasks and learning for the day. Your supervisor can review your submission.</div>
@@ -537,7 +551,7 @@
         ["medical-certificate", "Medical certificate", ".pdf,image/jpeg,image/png,image/webp"],
         ["document", "School endorsement / other requirement", ".pdf,image/jpeg,image/png,image/webp"]
       ];
-      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Required documents</h2><span class="muted small">${state.uploads.filter(item => item.category !== "media").length} files saved</span></div><div class="callout">Your documents are stored privately and can be accessed by you and your assigned supervisor.</div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Status</th><th>File</th><th>Action</th></tr></thead><tbody>${docs.map(([category, label, accept]) => {
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Required documents</h2><span class="muted small">${state.uploads.filter(item => !["media", "attendance"].includes(item.category)).length} files saved</span></div><div class="callout">Your documents are stored privately and can be accessed by you and your assigned supervisor.</div><div class="table-wrap"><table><thead><tr><th>Document</th><th>Status</th><th>File</th><th>Action</th></tr></thead><tbody>${docs.map(([category, label, accept]) => {
         const files = state.uploads.filter(item => item.category === category || (category === "document" && item.category === "document"));
         return `<tr><td>${label}</td><td>${statusPill(files.length ? `${files.length} uploaded` : "Not uploaded")}</td><td>${files.map(file => `<a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a>`).join("<br>") || "—"}</td><td><label class="text-button">Upload<input class="sr-only" type="file" aria-label="Upload ${label}" data-upload-category="${category}" accept="${accept}"></label></td></tr>`;
       }).join("")}</tbody></table></div></article>`;
@@ -563,7 +577,7 @@
       return `${pageHeader(`<button class="btn btn-quiet" data-nav="students">Back to students</button>`)}
         <section class="grid stats-grid">${statCard("Student ID", escapeHTML(student.studentId || "—"), escapeHTML(student.course || "No course entered"))}${statCard("Company", escapeHTML(student.company || "Not provided"), "Placement organization")}${statCard("Attendance records", attendance.length, "Saved shifts")}${statCard("Daily reports", reports.length, "Submitted reports")}</section>
         <section class="grid content-grid"><div class="grid"><article class="card"><div class="card-head"><h2>Student profile</h2></div><p><strong>${escapeHTML(student.name)}</strong></p><p>${escapeHTML(student.studentId || "No student ID")} · ${escapeHTML(student.course || "No course/section")}</p><p class="muted small">${escapeHTML(student.email)}</p><p class="muted small">${escapeHTML(student.contactNumber || "No contact number provided")}</p><p class="muted small">${escapeHTML(student.company || "No placement organization provided")}</p><h3 class="section-gap">Documents & media</h3><div class="activity-list">${uploads.map(file => `<div class="activity-item"><span class="activity-dot"></span><div><a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a><span>${escapeHTML(file.category)} · ${new Date(file.createdAt).toLocaleDateString()}</span></div></div>`).join("") || `<p class="empty-state">No files uploaded.</p>`}</div></article>
-        <article class="card"><div class="card-head"><h2>Attendance</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${attendance.map(row => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.in)}</td><td>${escapeHTML(row.out || "On shift")}</td><td>${row.hours == null ? "—" : Number(row.hours).toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No attendance records.</td></tr>`}</tbody></table></div></article></div>
+        <article class="card"><div class="card-head"><h2>Attendance</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th><th>Status</th><th>Photos</th></tr></thead><tbody>${attendance.map(row => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.in)}</td><td>${escapeHTML(row.out || "On shift")}</td><td>${row.hours == null || row.status !== "Approved" ? "—" : Number(row.hours).toFixed(2)}</td><td>${statusPill(row.status)}</td><td>${row.timeInUploadId ? `<a class="clickable-link" href="/api/uploads/${encodeURIComponent(row.timeInUploadId)}/content" target="_blank" rel="noopener">Time-in</a>` : "—"}${row.timeOutUploadId ? ` · <a class="clickable-link" href="/api/uploads/${encodeURIComponent(row.timeOutUploadId)}/content" target="_blank" rel="noopener">Time-out</a>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="empty-state">No attendance records.</td></tr>`}</tbody></table></div></article></div>
         <div class="grid"><article class="card"><div class="card-head"><h2>All daily reports</h2><span class="muted small">${reports.length} reports</span></div>${reports.map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.date)} · ${statusPill(row.status)}</strong><p>${escapeHTML(row.task)}</p><span><strong>Skills:</strong> ${escapeHTML(row.skills || "Not provided")}</span><br><span><strong>Reflection:</strong> ${escapeHTML(row.reflection || "Not provided")}</span>${row.uploadId ? `<br><a class="clickable-link" href="/api/uploads/${encodeURIComponent(row.uploadId)}/content" target="_blank" rel="noopener">View attachment</a>` : ""}</div></div>`).join("") || `<p class="empty-state">No reports submitted.</p>`}</article>
         <article class="card"><div class="card-head"><h2>Absence requests</h2></div>${absences.map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.date)} · ${escapeHTML(row.reason)}</strong><span>${statusPill(row.status)} ${escapeHTML(row.remarks || "")}</span></div></div>`).join("") || `<p class="empty-state">No absence requests.</p>`}</article></div></section>`;
     }
@@ -571,7 +585,7 @@
       return `${pageHeader(`<button class="btn btn-quiet" data-action="export-students">Export list</button>`)}<article class="card"><div class="card-head"><h2>Assigned / unassigned students</h2><span class="muted small">${state.students.filter(student => student.supervisorId).length} assigned · ${state.students.filter(student => !student.supervisorId).length} available</span></div><label class="field"><span>Search students</span><input type="search" id="student-search" placeholder="Search by name, ID, or course"></label><div id="students-table">${studentsTable()}</div></article>`;
     }
     function reviewsPage() {
-      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map(item => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}</td><td><div class="table-actions"><button class="btn" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Approved">Approve</button><button class="btn btn-danger" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Rejected">Reject</button></div></td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions to review.</td></tr>`}</tbody></table></div></article>`;
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map(item => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}${item.type === "attendance" ? `<br>${item.timeInUploadId ? `<a class="clickable-link" href="/api/uploads/${encodeURIComponent(item.timeInUploadId)}/content" target="_blank" rel="noopener">View time-in photo</a>` : ""}${item.timeOutUploadId ? ` · <a class="clickable-link" href="/api/uploads/${encodeURIComponent(item.timeOutUploadId)}/content" target="_blank" rel="noopener">View time-out photo</a>` : ""}` : ""}</td><td><div class="table-actions"><button class="btn" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Approved">Approve</button><button class="btn btn-danger" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Rejected">Reject</button></div></td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions to review.</td></tr>`}</tbody></table></div></article>`;
     }
     function studentReportsPage() {
       return `${pageHeader()}<article class="card"><div class="card-head"><h2>All student reports</h2><span class="muted small">${state.studentReports.length} reports</span></div>${state.studentReports.map(report => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(report.student)} · ${escapeHTML(report.studentId || "No student ID")} · ${escapeHTML(report.course || "No course/section")}</strong><span>${escapeHTML(report.date)} · ${statusPill(report.status)}</span><p>${escapeHTML(report.task)}</p><span><strong>Skills:</strong> ${escapeHTML(report.skills || "Not provided")}</span><br><span><strong>Reflection:</strong> ${escapeHTML(report.reflection || "Not provided")}</span><br><button class="text-button" data-action="student-detail" data-student-id="${escapeHTML(report.studentIdInternal)}">View student profile</button>${report.uploadId ? ` · <a class="clickable-link" href="/api/uploads/${encodeURIComponent(report.uploadId)}/content" target="_blank" rel="noopener">View attachment</a>` : ""}</div></div>`).join("") || `<p class="empty-state">No reports from assigned students yet.</p>`}</article>`;
@@ -786,26 +800,6 @@
         } catch (error) {
           showToast(error.message);
         }
-      } else if (button.dataset.action === "time-in") {
-        if (state.clockIn) return;
-        try {
-          await requestApi("/api/attendance/time-in", { method: "POST", body: JSON.stringify({ date: todayISO() }) });
-          await refreshWorkspace();
-          renderApp();
-          showToast(`Time in recorded at ${state.clockIn}.`);
-        } catch (error) {
-          showToast(error.message);
-        }
-      } else if (button.dataset.action === "time-out") {
-        try {
-          const result = await requestApi("/api/attendance/time-out", { method: "POST", body: JSON.stringify({ date: todayISO() }) });
-          await refreshWorkspace();
-          state.page = "attendance";
-          renderApp();
-          showToast(`Time out recorded. ${Number(result.hours).toFixed(2)} hours added to your DTR.`);
-        } catch (error) {
-          showToast(error.message);
-        }
       } else if (button.dataset.action === "print") {
         window.print();
       } else if (button.dataset.action === "export-students") {
@@ -861,7 +855,8 @@
           });
           await refreshWorkspace();
           renderApp();
-          showToast(`${type === "report" ? "Daily report" : "Absence request"} ${status.toLowerCase()}.`);
+          const label = type === "report" ? "Daily report" : type === "attendance" ? "Attendance entry" : "Absence request";
+          showToast(`${label} ${status.toLowerCase()}.`);
         } catch (error) {
           showToast(error.message);
         }
@@ -957,6 +952,21 @@
         } catch (error) {
           state.notice = error.message;
           renderLogin();
+        }
+      } else if (form.id === "attendance-form") {
+        try {
+          const type = data.get("type");
+          const submission = new FormData();
+          submission.set("date", data.get("date"));
+          submission.set("time", data.get("time"));
+          submission.set("confirmed", data.get("confirmed") === "on" ? "true" : "false");
+          submission.set("photo", data.get("photo"));
+          await requestApi(`/api/attendance/${encodeURIComponent(type)}`, { method: "POST", body: submission });
+          await refreshWorkspace();
+          renderApp();
+          showToast(`${type === "time-in" ? "Time in" : "Time out"} submitted for instructor review.`);
+        } catch (error) {
+          showToast(error.message);
         }
       } else if (form.id === "report-form") {
         try {
