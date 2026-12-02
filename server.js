@@ -13,6 +13,28 @@ const scrypt = promisify(crypto.scrypt);
 const SESSION_COOKIE = "ojt_session";
 const SESSION_DAYS = 7;
 const PASSWORD_MIN_LENGTH = 12;
+const READ_ONLY_DEMO_ACCOUNT_IDS = new Set(["demo-student"]);
+const DEMO_ACCOUNTS = [
+  {
+    id: "demo-instructor",
+    name: "Demo Instructor",
+    email: "demo.instructor@ojttrack.test",
+    password: "InstructorDemo2026!",
+    role: "supervisor",
+    employeeId: "DEMO-INSTRUCTOR",
+    position: "Instructor",
+    department: "CICS"
+  },
+  {
+    id: "demo-student",
+    name: "Demo Student",
+    email: "demo.student@ojttrack.test",
+    password: "StudentDemo2026!",
+    role: "student",
+    studentId: "DEMO-STUDENT",
+    course: "BSIT Demo"
+  }
+];
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
   "image/jpeg",
@@ -55,6 +77,7 @@ function createDatabase(filePath = process.env.DB_PATH || path.join(__dirname, "
       contract_end TEXT,
       required_hours INTEGER NOT NULL DEFAULT 300 CHECK (required_hours BETWEEN 1 AND 10000),
       daily_schedule TEXT NOT NULL DEFAULT '',
+      must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
       supervisor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
       created_at TEXT NOT NULL
     );
@@ -122,11 +145,23 @@ function createDatabase(filePath = process.env.DB_PATH || path.join(__dirname, "
       message TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+      id TEXT PRIMARY KEY,
+      student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      supervisor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Denied')),
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
     CREATE INDEX IF NOT EXISTS attendance_by_user_date ON attendance(user_id, work_date);
     CREATE INDEX IF NOT EXISTS reports_by_user_date ON reports(user_id, report_date);
     CREATE INDEX IF NOT EXISTS absences_by_user_date ON absences(user_id, absence_date);
     CREATE INDEX IF NOT EXISTS uploads_by_user_date ON uploads(user_id, created_at);
   `);
+  const userColumns = new Set(db.prepare("PRAGMA table_info(users)").all().map(column => column.name));
+  if (!userColumns.has("must_change_password")) {
+    db.exec("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+  }
   const attendanceColumns = new Set(db.prepare("PRAGMA table_info(attendance)").all().map(column => column.name));
   if (!attendanceColumns.has("started_at")) db.exec("ALTER TABLE attendance ADD COLUMN started_at TEXT");
   if (!attendanceColumns.has("ended_at")) db.exec("ALTER TABLE attendance ADD COLUMN ended_at TEXT");
@@ -214,7 +249,8 @@ function normalizeUser(row) {
     contractStart: row.contract_start || "",
     contractEnd: row.contract_end || "",
     requiredHours: row.required_hours || 300,
-    dailySchedule: row.daily_schedule || ""
+    dailySchedule: row.daily_schedule || "",
+    mustChangePassword: Boolean(row.must_change_password)
   };
 }
 
@@ -296,6 +332,21 @@ function isUniqueConstraint(error) {
 
 function createApp(options = {}) {
   const db = options.db || createDatabase(options.dbPath);
+  const insertDemoAccount = db.prepare(`
+    INSERT OR IGNORE INTO users (id, full_name, email, password_hash, password_salt, role, status,
+                                 student_id, employee_id, course, position, department, supervisor_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const account of DEMO_ACCOUNTS) {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = crypto.scryptSync(account.password, salt, 64, HASH_OPTIONS).toString("hex");
+    insertDemoAccount.run(
+      account.id, account.name, account.email, hash, salt, account.role,
+      account.studentId || null, account.employeeId || null, account.course || "",
+      account.position || "", account.department || "",
+      account.id === "demo-student" ? "demo-instructor" : null, nowIso()
+    );
+  }
   const uploadDir = options.uploadDir || process.env.UPLOAD_DIR || path.join(__dirname, "data", "uploads");
   const publicDir = options.publicDir || __dirname;
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -365,7 +416,7 @@ function createApp(options = {}) {
     existing.count += 1;
     if (existing.count > 30) {
       res.setHeader("Retry-After", String(Math.ceil((existing.resetAt - now) / 1000)));
-      return sendError(res, 429, "Too many sign-in attempts. Try again later.");
+      return sendError(res, 429, "Too many requests. Try again later.");
     }
     return next();
   }
@@ -378,12 +429,16 @@ function createApp(options = {}) {
       SELECT users.id, users.full_name, users.email, users.role, users.status,
              users.student_id, users.employee_id, users.contact_number, users.course,
              users.position, users.department, users.company, users.contract_start,
-             users.contract_end, users.required_hours, users.daily_schedule
+             users.contract_end, users.required_hours, users.daily_schedule, users.must_change_password
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(tokenHash, Date.now());
     if (!session || session.status !== "active") return sendError(res, 401, "Your session has expired. Please sign in again.");
     req.user = normalizeUser(session);
+    if (req.user.mustChangePassword &&
+        !(req.method === "POST" && req.path === "/auth/change-password")) {
+      return sendError(res, 403, "Set a new password before continuing.");
+    }
     return next();
   }
 
@@ -414,7 +469,7 @@ function createApp(options = {}) {
       SELECT users.id, users.full_name, users.email, users.role, users.status,
              users.student_id, users.employee_id, users.contact_number, users.course,
              users.position, users.department, users.company, users.contract_start,
-             users.contract_end, users.required_hours, users.daily_schedule
+             users.contract_end, users.required_hours, users.daily_schedule, users.must_change_password
       FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     `).get(tokenHash, Date.now());
@@ -519,6 +574,32 @@ function createApp(options = {}) {
         for (const file of files) fs.rmSync(file.path, { force: true });
       }
       if (isUniqueConstraint(error)) return sendError(res, 409, "That email or ID is already registered.");
+      return next(error);
+    }
+  });
+
+  api.post("/auth/password-reset-requests", authRateLimit, (req, res, next) => {
+    try {
+      const email = requiredText(req.body.email, "Email address", 254).toLowerCase();
+      const studentId = requiredText(req.body.studentId, "Student ID", 40).toLowerCase();
+      const student = db.prepare(`
+        SELECT id, supervisor_id FROM users
+        WHERE role = 'student' AND lower(email) = ? AND lower(student_id) = ?
+          AND supervisor_id IS NOT NULL AND status = 'active'
+      `).get(email, studentId);
+      if (student && !db.prepare(`
+        SELECT id FROM password_reset_requests
+        WHERE student_id = ? AND status = 'Pending'
+      `).get(student.id)) {
+        db.prepare(`
+          INSERT INTO password_reset_requests (id, student_id, supervisor_id, created_at)
+          VALUES (?, ?, ?, ?)
+        `).run(crypto.randomUUID(), student.id, student.supervisor_id, nowIso());
+      }
+      return res.status(202).json({
+        message: "If the details match an assigned student account, a reset request has been sent to its instructor."
+      });
+    } catch (error) {
       return next(error);
     }
   });
@@ -645,6 +726,25 @@ function createApp(options = {}) {
           WHERE users.supervisor_id = ? AND absences.status = 'Pending'
         `).all(user.id)
       ].map(row => ({ id: row.id, type: row.type, student: row.student, detail: row.detail, status: row.reviewStatus }));
+      result.studentReports = db.prepare(`
+        SELECT reports.id, reports.report_date AS date, reports.tasks AS task, reports.skills,
+               reports.reflection, reports.status, reports.upload_id AS uploadId,
+               users.id AS studentIdInternal, users.full_name AS student, users.student_id AS studentId,
+               users.course
+        FROM reports JOIN users ON users.id = reports.user_id
+        WHERE users.supervisor_id = ?
+        ORDER BY reports.report_date DESC, reports.created_at DESC
+      `).all(user.id);
+      result.passwordResetRequests = db.prepare(`
+        SELECT requests.id, requests.status, requests.created_at AS createdAt,
+               users.id AS studentInternalId, users.full_name AS student,
+               users.student_id AS studentId, users.course, users.email, users.contact_number AS contactNumber
+        FROM password_reset_requests AS requests
+        JOIN users ON users.id = requests.student_id
+        WHERE requests.supervisor_id = ? AND users.supervisor_id = ?
+        ORDER BY requests.created_at DESC
+        LIMIT 50
+      `).all(user.id, user.id);
       result.pendingSupervisors = db.prepare(`
         SELECT id, full_name AS name, email, employee_id AS employeeId, department
         FROM users WHERE role = 'supervisor' AND status = 'pending' ORDER BY created_at
@@ -655,6 +755,7 @@ function createApp(options = {}) {
 
   api.patch("/profile", authenticate, async (req, res, next) => {
     try {
+      if (READ_ONLY_DEMO_ACCOUNT_IDS.has(req.user.id)) return sendError(res, 403, "Demo account profiles cannot be changed.");
       const name = requiredText(req.body.name, "Full name", 100);
       const email = requiredText(req.body.email, "Email address", 254).toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendError(res, 400, "Enter a valid email address.");
@@ -687,6 +788,9 @@ function createApp(options = {}) {
 
   api.post("/auth/change-password", authenticate, async (req, res, next) => {
     try {
+      if (READ_ONLY_DEMO_ACCOUNT_IDS.has(req.user.id) && !req.user.mustChangePassword) {
+        return sendError(res, 403, "Demo account passwords cannot be changed.");
+      }
       const currentPassword = requiredText(req.body.currentPassword, "Current password", 128);
       const newPassword = requiredText(req.body.newPassword, "New password", 128);
       if (newPassword.length < PASSWORD_MIN_LENGTH) return sendError(res, 400, `New password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
@@ -698,7 +802,8 @@ function createApp(options = {}) {
       }
       const salt = crypto.randomBytes(16).toString("hex");
       const hash = await passwordHash(newPassword, salt);
-      db.prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?").run(hash, salt, req.user.id);
+      db.prepare("UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 0 WHERE id = ?")
+        .run(hash, salt, req.user.id);
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(req.user.id);
       clearSessionCookie(res);
       return res.json({ message: "Password updated. Sign in again with your new password." });
@@ -789,6 +894,70 @@ function createApp(options = {}) {
         .run(id, req.user.id, message, nowIso());
       return res.status(201).json({ id, message, createdAt: nowIso() });
     } catch (error) {
+      return next(error);
+    }
+  });
+
+  api.patch("/password-reset-requests/:id", authenticate, allowRole("supervisor"), async (req, res, next) => {
+    try {
+      const status = req.body.status;
+      if (!["Approved", "Denied"].includes(status)) return sendError(res, 400, "Choose approve or deny.");
+      const request = db.prepare(`
+        SELECT requests.id, requests.student_id AS studentId
+        FROM password_reset_requests AS requests
+        JOIN users ON users.id = requests.student_id
+        WHERE requests.id = ? AND requests.supervisor_id = ?
+          AND users.supervisor_id = ? AND requests.status = 'Pending'
+      `).get(req.params.id, req.user.id, req.user.id);
+      if (!request) return sendError(res, 404, "Pending password request not found for your assigned students.");
+
+      if (status === "Denied") {
+        db.prepare(`
+          UPDATE password_reset_requests SET status = 'Denied', decided_at = ?
+          WHERE id = ? AND supervisor_id = ? AND status = 'Pending'
+        `).run(nowIso(), request.id, req.user.id);
+        return res.json({ id: request.id, status });
+      }
+
+      const newPassword = requiredText(req.body.newPassword, "Temporary password", 128);
+      if (newPassword.length < PASSWORD_MIN_LENGTH) {
+        return sendError(res, 400, `Temporary password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+      }
+      const salt = crypto.randomBytes(16).toString("hex");
+      const hash = await passwordHash(newPassword, salt);
+      db.exec("BEGIN");
+      const currentRequest = db.prepare(`
+        SELECT requests.student_id AS studentId
+        FROM password_reset_requests AS requests
+        JOIN users ON users.id = requests.student_id
+        WHERE requests.id = ? AND requests.supervisor_id = ?
+          AND users.supervisor_id = ? AND requests.status = 'Pending'
+      `).get(request.id, req.user.id, req.user.id);
+      if (!currentRequest) {
+        db.exec("ROLLBACK");
+        return sendError(res, 404, "Pending password request not found for your assigned students.");
+      }
+      const userUpdate = db.prepare(`
+        UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 1
+        WHERE id = ? AND role = 'student' AND supervisor_id = ?
+      `).run(hash, salt, currentRequest.studentId, req.user.id);
+      if (!userUpdate.changes) {
+        db.exec("ROLLBACK");
+        return sendError(res, 404, "Assigned student not found.");
+      }
+      const requestUpdate = db.prepare(`
+        UPDATE password_reset_requests SET status = 'Approved', decided_at = ?
+        WHERE id = ? AND supervisor_id = ? AND status = 'Pending'
+      `).run(nowIso(), request.id, req.user.id);
+      if (!requestUpdate.changes) {
+        db.exec("ROLLBACK");
+        return sendError(res, 404, "Pending password request is no longer available.");
+      }
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").run(currentRequest.studentId);
+      db.exec("COMMIT");
+      return res.json({ id: request.id, status });
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
       return next(error);
     }
   });

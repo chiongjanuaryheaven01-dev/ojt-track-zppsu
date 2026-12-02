@@ -293,6 +293,7 @@
       role: "student",
       name: "",
       email: "",
+      mustChangePassword: false,
       registering: false,
       page: "dashboard",
       notice: "",
@@ -300,10 +301,13 @@
       requiredHours: 300,
       attendance: [],
       reports: [],
+      studentReports: [],
       absences: [],
       uploads: [],
       students: [],
       reviews: [],
+      passwordResetRequests: [],
+      passwordResetToApprove: "",
       pendingSupervisors: [],
       announcements: []
     });
@@ -322,6 +326,8 @@
       ["dashboard", "Overview", "⌂"],
       ["students", "Students", "♙"],
       ["reviews", "Pending reviews", "✓"],
+      ["student-reports", "Student reports", "▤"],
+      ["notifications", "Notifications", "●"],
       ["announcements", "Announcements", "▤"]
     ];
     const navItems = () => state.role === "supervisor" ? supervisorNav : studentNav;
@@ -340,7 +346,10 @@
       media: "Media documentation",
       progress: "Schedule & progress",
       students: "Assigned students",
+      "student-detail": "Student profile",
       reviews: "Submission reviews",
+      "student-reports": "Student report history",
+      notifications: "Notifications",
       announcements: "Announcements"
     })[page] || "OJT Track";
     const pageSubtitle = page => ({
@@ -352,11 +361,35 @@
       media: "A dated record of your placement activities.",
       progress: "Track your contract period and required OJT hours.",
       students: "Monitor the students assigned to your office.",
+      "student-detail": "View this student’s profile, attendance, and complete submission history.",
       reviews: "Review student reports and absence requests.",
+      "student-reports": "Browse all daily reports submitted by your assigned students.",
+      notifications: "Respond to students’ password reset requests.",
       announcements: "Share an update with your assigned students."
     })[page] || "";
 
     function renderLogin() {
+      if (state.mustChangePassword) {
+        app.innerHTML = `
+          <main class="auth-page">
+            <section class="auth-side" aria-label="Set a new password">
+              <div class="auth-card">
+                <div class="auth-logo">
+                  <span class="auth-logo-pair"><img src="assets/cics-logo.webp" alt=""><img class="seal" src="assets/zppsu-seal.png" alt=""></span>
+                  <div><strong>OJT Track</strong><span>ZPPSU · Internship Management</span></div>
+                </div>
+                <h2>Set a new password</h2>
+                <p class="auth-intro">Your instructor gave you a temporary password. Create a new password to continue.</p>
+                <form id="password-form">
+                  <label class="field"><span>Temporary password</span><input name="currentPassword" type="password" autocomplete="current-password" required></label>
+                  <label class="field"><span>New password</span><input name="newPassword" type="password" minlength="12" autocomplete="new-password" required><small class="field-hint">Use at least 12 characters.</small></label>
+                  <button class="btn btn-block" type="submit">Update password</button>
+                </form>
+              </div>
+            </section>
+          </main>`;
+        return;
+      }
       app.innerHTML = `
         <main class="auth-page">
           <section class="auth-side" aria-label="OJT Track sign in">
@@ -371,7 +404,7 @@
               ${state.notice ? `<p class="callout" role="alert">${escapeHTML(state.notice)}</p>` : ""}
               <div class="role-switch" aria-label="Account type">
                 <button type="button" data-role="student" aria-pressed="${state.role === "student"}">Student</button>
-                <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Coordinator / supervisor</button>
+                <button type="button" data-role="supervisor" aria-pressed="${state.role === "supervisor"}">Instructor / coordinator</button>
               </div>
               <form id="auth-form">
                 ${state.registering ? `
@@ -408,11 +441,21 @@
                 <button class="btn btn-block" type="submit">${state.registering ? "Create account" : "Sign in"} <span aria-hidden="true">→</span></button>
               </form>
               <p class="auth-switch">${state.registering ? "Already have an account?" : "New to OJT Track?"} <button class="text-button" type="button" data-action="toggle-register">${state.registering ? "Sign in" : "Create an account"}</button></p>
+              ${state.registering ? "" : `<div class="auth-note"><strong>Demo accounts</strong><br>Student: demo.student@ojttrack.test · StudentDemo2026!<br>Instructor: demo.instructor@ojttrack.test · InstructorDemo2026!</div>`}
               <div class="auth-note">${state.role === "supervisor" && state.registering ? "Coordinator accounts remain locked until university authorization documents are reviewed and approved." : "Your account, attendance, and OJT submissions are stored in the OJT Track database."}</div>
             </div>
           </section>
           <p class="auth-photo-credit">Photo credit: Cyber Claw Publication</p>
-        </main>`;
+        </main>
+        <dialog id="reset-request-dialog" aria-labelledby="reset-request-title">
+          <form id="reset-request-form" class="dialog-inner">
+            <div class="dialog-head"><h2 id="reset-request-title">Request a password reset</h2><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button></div>
+            <p class="muted small">Enter your student ID and registered email. Your assigned instructor will review the request.</p>
+            <label class="field"><span>Student ID</span><input name="studentId" autocomplete="username" required></label>
+            <label class="field"><span>Registered email</span><input name="email" type="email" autocomplete="email" required></label>
+            <div class="dialog-actions"><button class="btn btn-quiet" type="button" data-action="close-dialog">Cancel</button><button class="btn" type="submit">Send request</button></div>
+          </form>
+        </dialog>`;
     }
 
     function pageHeader(actions = "") {
@@ -519,15 +562,24 @@
       const { student, attendance, reports, absences, uploads } = detail;
       return `${pageHeader(`<button class="btn btn-quiet" data-nav="students">Back to students</button>`)}
         <section class="grid stats-grid">${statCard("Student ID", escapeHTML(student.studentId || "—"), escapeHTML(student.course || "No course entered"))}${statCard("Company", escapeHTML(student.company || "Not provided"), "Placement organization")}${statCard("Attendance records", attendance.length, "Saved shifts")}${statCard("Daily reports", reports.length, "Submitted reports")}</section>
-        <section class="grid content-grid"><div class="grid"><article class="card"><div class="card-head"><h2>Attendance</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${attendance.map(row => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.in)}</td><td>${escapeHTML(row.out || "On shift")}</td><td>${row.hours == null ? "—" : Number(row.hours).toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No attendance records.</td></tr>`}</tbody></table></div></article>
-        <article class="card"><div class="card-head"><h2>Reports & absence requests</h2></div>${[...reports.map(row => ({ ...row, kind: "Report", label: row.task })), ...absences.map(row => ({ ...row, kind: "Absence", label: row.reason }))].map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.kind)} · ${escapeHTML(row.label)}</strong><span>${escapeHTML(row.date)} · ${statusPill(row.status)}</span></div></div>`).join("") || `<p class="empty-state">No submissions yet.</p>`}</article></div>
-        <article class="card"><div class="card-head"><h2>Student profile</h2></div><p><strong>${escapeHTML(student.name)}</strong></p><p class="muted small">${escapeHTML(student.email)}</p><h3 class="section-gap">Documents & media</h3><div class="activity-list">${uploads.map(file => `<div class="activity-item"><span class="activity-dot"></span><div><a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a><span>${escapeHTML(file.category)} · ${new Date(file.createdAt).toLocaleDateString()}</span></div></div>`).join("") || `<p class="empty-state">No files uploaded.</p>`}</div></article></section>`;
+        <section class="grid content-grid"><div class="grid"><article class="card"><div class="card-head"><h2>Student profile</h2></div><p><strong>${escapeHTML(student.name)}</strong></p><p>${escapeHTML(student.studentId || "No student ID")} · ${escapeHTML(student.course || "No course/section")}</p><p class="muted small">${escapeHTML(student.email)}</p><p class="muted small">${escapeHTML(student.contactNumber || "No contact number provided")}</p><p class="muted small">${escapeHTML(student.company || "No placement organization provided")}</p><h3 class="section-gap">Documents & media</h3><div class="activity-list">${uploads.map(file => `<div class="activity-item"><span class="activity-dot"></span><div><a class="clickable-link" href="/api/uploads/${encodeURIComponent(file.id)}/content" target="_blank" rel="noopener">${escapeHTML(file.name)}</a><span>${escapeHTML(file.category)} · ${new Date(file.createdAt).toLocaleDateString()}</span></div></div>`).join("") || `<p class="empty-state">No files uploaded.</p>`}</div></article>
+        <article class="card"><div class="card-head"><h2>Attendance</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Time in</th><th>Time out</th><th>Hours</th></tr></thead><tbody>${attendance.map(row => `<tr><td>${escapeHTML(row.date)}</td><td>${escapeHTML(row.in)}</td><td>${escapeHTML(row.out || "On shift")}</td><td>${row.hours == null ? "—" : Number(row.hours).toFixed(2)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No attendance records.</td></tr>`}</tbody></table></div></article></div>
+        <div class="grid"><article class="card"><div class="card-head"><h2>All daily reports</h2><span class="muted small">${reports.length} reports</span></div>${reports.map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.date)} · ${statusPill(row.status)}</strong><p>${escapeHTML(row.task)}</p><span><strong>Skills:</strong> ${escapeHTML(row.skills || "Not provided")}</span><br><span><strong>Reflection:</strong> ${escapeHTML(row.reflection || "Not provided")}</span>${row.uploadId ? `<br><a class="clickable-link" href="/api/uploads/${encodeURIComponent(row.uploadId)}/content" target="_blank" rel="noopener">View attachment</a>` : ""}</div></div>`).join("") || `<p class="empty-state">No reports submitted.</p>`}</article>
+        <article class="card"><div class="card-head"><h2>Absence requests</h2></div>${absences.map(row => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(row.date)} · ${escapeHTML(row.reason)}</strong><span>${statusPill(row.status)} ${escapeHTML(row.remarks || "")}</span></div></div>`).join("") || `<p class="empty-state">No absence requests.</p>`}</article></div></section>`;
     }
     function studentsPage() {
       return `${pageHeader(`<button class="btn btn-quiet" data-action="export-students">Export list</button>`)}<article class="card"><div class="card-head"><h2>Assigned / unassigned students</h2><span class="muted small">${state.students.filter(student => student.supervisorId).length} assigned · ${state.students.filter(student => !student.supervisorId).length} available</span></div><label class="field"><span>Search students</span><input type="search" id="student-search" placeholder="Search by name, ID, or course"></label><div id="students-table">${studentsTable()}</div></article>`;
     }
     function reviewsPage() {
       return `${pageHeader()}<article class="card"><div class="card-head"><h2>Needs review</h2><span class="muted small">${state.reviews.length} pending</span></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Student</th><th>Details</th><th>Status / action</th></tr></thead><tbody>${state.reviews.map(item => `<tr><td>${escapeHTML(item.type)}</td><td>${escapeHTML(item.student)}</td><td>${escapeHTML(item.detail)}</td><td><div class="table-actions"><button class="btn" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Approved">Approve</button><button class="btn btn-danger" data-review="${escapeHTML(item.type)}:${escapeHTML(item.id)}:Rejected">Reject</button></div></td></tr>`).join("") || `<tr><td colspan="4" class="empty-state">No submissions to review.</td></tr>`}</tbody></table></div></article>`;
+    }
+    function studentReportsPage() {
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>All student reports</h2><span class="muted small">${state.studentReports.length} reports</span></div>${state.studentReports.map(report => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(report.student)} · ${escapeHTML(report.studentId || "No student ID")} · ${escapeHTML(report.course || "No course/section")}</strong><span>${escapeHTML(report.date)} · ${statusPill(report.status)}</span><p>${escapeHTML(report.task)}</p><span><strong>Skills:</strong> ${escapeHTML(report.skills || "Not provided")}</span><br><span><strong>Reflection:</strong> ${escapeHTML(report.reflection || "Not provided")}</span><br><button class="text-button" data-action="student-detail" data-student-id="${escapeHTML(report.studentIdInternal)}">View student profile</button>${report.uploadId ? ` · <a class="clickable-link" href="/api/uploads/${encodeURIComponent(report.uploadId)}/content" target="_blank" rel="noopener">View attachment</a>` : ""}</div></div>`).join("") || `<p class="empty-state">No reports from assigned students yet.</p>`}</article>`;
+    }
+    function notificationsPage() {
+      const requests = state.passwordResetRequests || [];
+      const pending = requests.filter(request => request.status === "Pending");
+      return `${pageHeader()}<article class="card"><div class="card-head"><h2>Password reset requests</h2><span class="muted small">${pending.length} waiting</span></div><p class="muted small">Verify the student’s identity using the contact details on file before approving. A temporary password is shown only while you set it; the student must change it at next sign-in.</p><div class="activity-list">${requests.map(request => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(request.student)} · ${escapeHTML(request.studentId || "No student ID")}</strong><span>${escapeHTML(request.course || "No course/section")} · ${escapeHTML(request.email)}</span><span>${escapeHTML(request.contactNumber || "No contact number")} · ${statusPill(request.status)}</span>${request.status === "Pending" ? `<div class="table-actions"><button class="btn" data-action="approve-password-reset" data-request-id="${escapeHTML(request.id)}">Approve & set temporary password</button><button class="btn btn-danger" data-action="deny-password-reset" data-request-id="${escapeHTML(request.id)}">Deny</button></div>` : ""}</div></div>`).join("") || `<p class="empty-state">No password reset requests.</p>`}</div></article>`;
     }
     function announcementsPage() {
       return `${pageHeader()}<section class="grid content-grid"><article class="card"><div class="card-head"><h2>Share an announcement</h2></div><form id="announcement-form"><label class="field"><span>Message for assigned students</span><textarea name="message" placeholder="Write an update or reminder..." required></textarea></label><button class="btn" type="submit">Publish announcement</button></form></article><article class="card"><div class="card-head"><h2>Recent announcements</h2></div><div class="activity-list">${state.announcements.map(item => `<div class="activity-item"><span class="activity-dot"></span><div><strong>${escapeHTML(item.message)}</strong><span>${new Date(item.createdAt).toLocaleString()}</span></div></div>`).join("") || `<p class="empty-state">No announcements yet.</p>`}</div></article></section>`;
@@ -543,6 +595,8 @@
       students: studentsPage,
       "student-detail": studentDetailPage,
       reviews: reviewsPage,
+      "student-reports": studentReportsPage,
+      notifications: notificationsPage,
       announcements: announcementsPage
     };
 
@@ -552,6 +606,7 @@
         return;
       }
       const items = navItems();
+      const requestToApprove = state.passwordResetRequests.find(item => item.id === state.passwordResetToApprove);
       if (!items.some(([key]) => key === state.page) && !(state.role === "supervisor" && state.page === "student-detail")) state.page = "dashboard";
       app.innerHTML = `
         <header class="topbar">
@@ -563,15 +618,17 @@
             </button>
             <div class="profile-dropdown" id="profile-dropdown" hidden>
               <div class="menu-user"><strong>${escapeHTML(state.name)}</strong><span>${state.role === "student" ? "Student" : "Coordinator / supervisor"}</span></div>
-              <button type="button" data-action="edit-profile">Edit profile</button>
-              <button type="button" data-action="change-password">Change password</button>
+              ${state.user.id === "demo-student" ? "" : `<button type="button" data-action="edit-profile">Edit profile</button><button type="button" data-action="change-password">Change password</button>`}
               <button type="button" data-action="logout">Log out</button>
             </div>
           </div>
         </header>
         <div class="app-layout">
           <nav class="sidebar" aria-label="Main navigation"><span class="side-label">${state.role === "student" ? "Student workspace" : "Supervisor workspace"}</span>
-            ${items.map(([key, label, icon]) => `<button class="side-link" type="button" data-nav="${key}" aria-current="${state.page === key ? "page" : "false"}"><span class="side-icon" aria-hidden="true">${icon}</span>${label}</button>`).join("")}
+            ${items.map(([key, label, icon]) => {
+              const badge = key === "notifications" ? (state.passwordResetRequests || []).filter(item => item.status === "Pending").length : 0;
+              return `<button class="side-link" type="button" data-nav="${key}" aria-current="${state.page === key ? "page" : "false"}"><span class="side-icon" aria-hidden="true">${icon}</span>${label}${badge ? ` (${badge})` : ""}</button>`;
+            }).join("")}
             <div class="side-note">Records are stored in the OJT Track database. Uploaded files are private to the account and assigned coordinator.</div>
           </nav>
           <main class="main-content" id="main-content">${(pageRenderers[state.page] || pageRenderers.dashboard)()}</main>
@@ -606,6 +663,16 @@
             <label class="field"><span>Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required></label>
             <label class="field"><span>New password</span><input name="newPassword" type="password" minlength="12" autocomplete="new-password" required><small class="field-hint">Use at least 12 characters.</small></label>
             <div class="dialog-actions"><button class="btn btn-quiet" type="button" data-action="close-dialog">Cancel</button><button class="btn" type="submit">Update password</button></div>
+          </form>
+        </dialog>
+        <dialog id="temporary-password-dialog" aria-labelledby="temporary-password-title">
+          <form id="temporary-password-form" class="dialog-inner">
+            <div class="dialog-head"><h2 id="temporary-password-title">Set a temporary password</h2><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Close">×</button></div>
+            ${requestToApprove ? `<p><strong>${escapeHTML(requestToApprove.student)}</strong><br>${escapeHTML(requestToApprove.studentId || "No student ID")} · ${escapeHTML(requestToApprove.course || "No course/section")}<br>${escapeHTML(requestToApprove.email)}<br>${escapeHTML(requestToApprove.contactNumber || "No contact number")}</p>` : ""}
+            <p class="callout">Verify the student first. After saving, send this temporary password through a trusted channel outside the app. It will not be displayed again, and the student must change it at sign-in.</p>
+            <input type="hidden" name="requestId" value="${escapeHTML(requestToApprove?.id || "")}">
+            <label class="field"><span>Temporary password (at least 12 characters)</span><input name="newPassword" type="text" minlength="12" maxlength="128" autocomplete="off" required></label>
+            <div class="dialog-actions"><button class="btn btn-quiet" type="button" data-action="close-dialog">Cancel</button><button class="btn" type="submit">Approve and set password</button></div>
           </form>
         </dialog>`;
     }
@@ -691,7 +758,7 @@
           button.setAttribute("aria-pressed", input.type === "text" ? "true" : "false");
         }
       } else if (button.dataset.action === "forgot-password") {
-        showToast("Contact your OJT coordinator to request a password reset.");
+        document.querySelector("#reset-request-dialog")?.showModal();
       } else if (button.dataset.action === "profile-menu") {
         const menu = document.querySelector("#profile-dropdown");
         const isOpen = menu && !menu.hidden;
@@ -748,6 +815,21 @@
           state.studentDetail = await requestApi(`/api/students/${encodeURIComponent(button.dataset.studentId)}`);
           state.page = "student-detail";
           renderApp();
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (button.dataset.action === "approve-password-reset") {
+        state.passwordResetToApprove = button.dataset.requestId;
+        renderApp();
+        document.querySelector("#temporary-password-dialog")?.showModal();
+      } else if (button.dataset.action === "deny-password-reset") {
+        try {
+          await requestApi(`/api/password-reset-requests/${encodeURIComponent(button.dataset.requestId)}`, {
+            method: "PATCH", body: JSON.stringify({ status: "Denied" })
+          });
+          await refreshWorkspace();
+          renderApp();
+          showToast("Password reset request denied.");
         } catch (error) {
           showToast(error.message);
         }
@@ -811,6 +893,31 @@
         } catch (error) {
           showToast(error.message);
         }
+      } else if (form.id === "reset-request-form") {
+        try {
+          await requestApi("/api/auth/password-reset-requests", {
+            method: "POST",
+            body: JSON.stringify(Object.fromEntries(data))
+          });
+          state.notice = "If the details match an assigned student account, a reset request has been sent to its instructor.";
+          renderLogin();
+        } catch (error) {
+          showToast(error.message);
+        }
+      } else if (form.id === "temporary-password-form") {
+        try {
+          const requestId = data.get("requestId");
+          await requestApi(`/api/password-reset-requests/${encodeURIComponent(requestId)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: "Approved", newPassword: data.get("newPassword") })
+          });
+          state.passwordResetToApprove = "";
+          await refreshWorkspace();
+          renderApp();
+          showToast("Temporary password set. Share it with the student using a trusted channel.");
+        } catch (error) {
+          showToast(error.message);
+        }
       } else if (form.id === "auth-form") {
         state.notice = "";
         try {
@@ -834,6 +941,14 @@
               })
             });
             state.user = result.user;
+            if (result.user.mustChangePassword) {
+              state.mustChangePassword = true;
+              state.name = result.user.name;
+              state.email = result.user.email;
+              state.role = result.user.role;
+              renderLogin();
+              return;
+            }
             await refreshWorkspace();
           }
           state.page = "dashboard";
@@ -921,6 +1036,14 @@
         const { user } = await requestApi("/api/session");
         if (!user) return;
         state.user = user;
+        if (user.mustChangePassword) {
+          state.mustChangePassword = true;
+          state.name = user.name;
+          state.email = user.email;
+          state.role = user.role;
+          renderLogin();
+          return;
+        }
         await refreshWorkspace();
         renderApp();
       } catch (error) {
@@ -928,6 +1051,21 @@
         renderLogin();
       }
     })();
+    window.setInterval(async () => {
+      if (!state.name || state.role !== "supervisor") return;
+      const previousPending = (state.passwordResetRequests || []).filter(item => item.status === "Pending").length;
+      try {
+        await refreshWorkspace();
+        const pending = (state.passwordResetRequests || []).filter(item => item.status === "Pending").length;
+        const notificationLink = document.querySelector('[data-nav="notifications"]');
+        const label = notificationLink && [...notificationLink.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+        if (label) label.textContent = `Notifications${pending ? ` (${pending})` : ""}`;
+        if (state.page === "notifications" && pending !== previousPending) renderApp();
+        if (pending > previousPending) showToast("A student has requested a password reset.");
+      } catch (error) {
+        if (error.status !== 401) showToast(error.message);
+      }
+    }, 45000);
   </script>
 </body>
 </html>

@@ -10,6 +10,10 @@ const { DatabaseSync } = require("node:sqlite");
 const { createApp, createDatabase } = require("../server");
 
 const PASSWORD = "Student!Password2026";
+const DEMO_STUDENT_EMAIL = "demo.student@ojttrack.test";
+const DEMO_STUDENT_PASSWORD = "StudentDemo2026!";
+const DEMO_INSTRUCTOR_EMAIL = "demo.instructor@ojttrack.test";
+const DEMO_INSTRUCTOR_PASSWORD = "InstructorDemo2026!";
 
 async function startTestServer(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ojt-track-test-"));
@@ -90,6 +94,50 @@ async function login(baseUrl, role, identifier, password = PASSWORD) {
     body: { role, identifier, password }
   });
 }
+
+test("demo student and instructor accounts are seeded, with student demo remaining read-only", async t => {
+  const { baseUrl, db } = await startTestServer(t);
+  const student = await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
+  const instructor = await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD);
+  assert.equal(student.response.status, 200);
+  assert.equal(student.payload.user.role, "student");
+  assert.equal(instructor.response.status, 200);
+  assert.equal(instructor.payload.user.role, "supervisor");
+
+  const instructorWorkspace = await request(baseUrl, "/api/bootstrap", { cookie: instructor.cookie });
+  const listedStudent = instructorWorkspace.payload.students.find(row => row.id === student.payload.user.id);
+  assert.ok(listedStudent);
+  assert.equal(listedStudent.supervisorId, instructor.payload.user.id);
+
+  assert.equal((await request(baseUrl, "/api/profile", {
+    method: "PATCH", cookie: student.cookie,
+    body: { name: "Changed Demo", email: DEMO_STUDENT_EMAIL }
+  })).response.status, 403);
+  assert.equal((await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: student.cookie,
+    body: { currentPassword: DEMO_STUDENT_PASSWORD, newPassword: "ChangedDemoPassword2026!" }
+  })).response.status, 403);
+  const updatedInstructor = await request(baseUrl, "/api/profile", {
+    method: "PATCH", cookie: instructor.cookie,
+    body: { name: "Demo Coordinator Updated", email: DEMO_INSTRUCTOR_EMAIL, position: "Coordinator", department: "CICS" }
+  });
+  assert.equal(updatedInstructor.response.status, 200);
+  assert.equal(updatedInstructor.payload.user.name, "Demo Coordinator Updated");
+  assert.equal((await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: instructor.cookie,
+    body: { currentPassword: DEMO_INSTRUCTOR_PASSWORD, newPassword: "InstructorChanged2027!" }
+  })).response.status, 200);
+  assert.equal((await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, DEMO_INSTRUCTOR_PASSWORD)).response.status, 401);
+  assert.equal((await login(baseUrl, "supervisor", DEMO_INSTRUCTOR_EMAIL, "InstructorChanged2027!")).response.status, 200);
+  assert.equal((await login(baseUrl, "student", DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD)).response.status, 200);
+  db.prepare("UPDATE users SET must_change_password = 1 WHERE id = 'demo-student'").run();
+  const mandatoryPasswordChange = await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: student.cookie,
+    body: { currentPassword: DEMO_STUDENT_PASSWORD, newPassword: "DemoStudentChanged2027!" }
+  });
+  assert.equal(mandatoryPasswordChange.response.status, 200);
+  assert.equal((await login(baseUrl, "student", DEMO_STUDENT_EMAIL, "DemoStudentChanged2027!")).response.status, 200);
+});
 
 test("student accounts, sessions, and attendance persist in SQLite", async t => {
   const { baseUrl, db } = await startTestServer(t);
@@ -200,12 +248,79 @@ test("coordinator authorization, student assignment, submissions, and reviews ar
     });
     assert.equal(result.response.status, 200);
   }
+  const instructorHistory = await request(baseUrl, "/api/bootstrap", { cookie: signedInCoordinator.cookie });
+  assert.equal(instructorHistory.payload.reviews.length, 0);
+  assert.equal(instructorHistory.payload.studentReports.length, 1);
+  assert.equal(instructorHistory.payload.studentReports[0].status, "Approved");
+  assert.equal(instructorHistory.payload.studentReports[0].task, "Reviewed the placement checklist");
+  const studentProfile = await request(baseUrl, `/api/students/${listedStudent.id}`, { cookie: signedInCoordinator.cookie });
+  assert.equal(studentProfile.payload.student.email, student.payload.user.email);
+  assert.equal(studentProfile.payload.reports[0].reflection, "Good progress");
   const studentRecords = await request(baseUrl, "/api/bootstrap", { cookie: student.cookie });
   assert.deepEqual(studentRecords.payload.reports.map(row => row.status), ["Approved"]);
   assert.deepEqual(studentRecords.payload.absences.map(row => row.status), ["Approved"]);
   assert.equal((await request(baseUrl, `/api/students/${listedStudent.id}/assign`, {
     method: "POST", cookie: student.cookie, body: {}
   })).response.status, 403);
+});
+
+test("instructor-approved password resets use temporary passwords and require a student change", async t => {
+  const { baseUrl, db } = await startTestServer(t);
+  const coordinator = await registerSupervisorForm(baseUrl);
+  db.prepare("UPDATE users SET status = 'active' WHERE email = ?").run(coordinator.email);
+  const instructor = await login(baseUrl, "supervisor", coordinator.email);
+  const student = await registerStudent(baseUrl);
+  const studentId = student.payload.user.studentId;
+  db.prepare("UPDATE users SET supervisor_id = ? WHERE id = ?").run(instructor.payload.user.id, student.payload.user.id);
+
+  const resetRequest = await request(baseUrl, "/api/auth/password-reset-requests", {
+    method: "POST", body: { email: student.payload.user.email, studentId }
+  });
+  assert.equal(resetRequest.response.status, 202);
+  const unknownRequest = await request(baseUrl, "/api/auth/password-reset-requests", {
+    method: "POST", body: { email: "unknown@school.edu", studentId: "UNKNOWN" }
+  });
+  assert.equal(unknownRequest.response.status, 202);
+  assert.equal(unknownRequest.payload.message, resetRequest.payload.message);
+
+  const notifications = await request(baseUrl, "/api/bootstrap", { cookie: instructor.cookie });
+  assert.equal(notifications.payload.passwordResetRequests.length, 1);
+  assert.equal(notifications.payload.passwordResetRequests[0].student, student.payload.user.name);
+  assert.equal(notifications.payload.passwordResetRequests[0].course, student.payload.user.course);
+
+  const requestId = notifications.payload.passwordResetRequests[0].id;
+  const temporaryPassword = "TempStudentPass2026!";
+  const approved = await request(baseUrl, `/api/password-reset-requests/${requestId}`, {
+    method: "PATCH", cookie: instructor.cookie,
+    body: { status: "Approved", newPassword: temporaryPassword }
+  });
+  assert.equal(approved.response.status, 200);
+  assert.equal((await request(baseUrl, "/api/bootstrap", { cookie: student.cookie })).response.status, 401);
+
+  const temporaryLogin = await login(baseUrl, "student", studentId, temporaryPassword);
+  assert.equal(temporaryLogin.response.status, 200);
+  assert.equal(temporaryLogin.payload.user.mustChangePassword, true);
+  assert.equal((await request(baseUrl, "/api/bootstrap", { cookie: temporaryLogin.cookie })).response.status, 403);
+  const changed = await request(baseUrl, "/api/auth/change-password", {
+    method: "POST", cookie: temporaryLogin.cookie,
+    body: { currentPassword: temporaryPassword, newPassword: "StudentNewPassword2027!" }
+  });
+  assert.equal(changed.response.status, 200);
+  assert.equal((await login(baseUrl, "student", studentId, "StudentNewPassword2027!")).payload.user.mustChangePassword, false);
+  assert.equal((await login(baseUrl, "student", studentId, temporaryPassword)).response.status, 401);
+
+  const secondRequest = await request(baseUrl, "/api/auth/password-reset-requests", {
+    method: "POST", body: { email: student.payload.user.email, studentId }
+  });
+  assert.equal(secondRequest.response.status, 202);
+  const pendingRequest = db.prepare(`
+    SELECT id FROM password_reset_requests WHERE student_id = ? AND status = 'Pending'
+  `).get(student.payload.user.id);
+  const denied = await request(baseUrl, `/api/password-reset-requests/${pendingRequest.id}`, {
+    method: "PATCH", cookie: instructor.cookie, body: { status: "Denied" }
+  });
+  assert.equal(denied.response.status, 200);
+  assert.equal(denied.payload.status, "Denied");
 });
 
 test("uploads verify content, remain private, and can be deleted by their owner", async t => {

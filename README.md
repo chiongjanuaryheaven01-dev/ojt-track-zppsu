@@ -25,11 +25,18 @@ npm test
 
 ## Accounts and access
 
+- The app seeds two shared demo accounts on startup. They use reserved `.test` email addresses and require no real email or institutional identity:
+  - Student: `demo.student@ojttrack.test` / `StudentDemo2026!`
+  - Instructor (coordinator): `demo.instructor@ojttrack.test` / `InstructorDemo2026!`
+- The demo student is read-only. The demo instructor can edit its own profile and password, but it remains a coordinator account and only has coordinator permissions.
+- These shared credentials are for demo environments only. Do not expose them on a production deployment.
 - Students can register with their student ID, course, and password. Their account is available immediately.
 - Coordinators must submit an employee ID and official designation letter. New coordinator accounts remain locked pending a manual authorization review.
 - After checking the coordinator's documents, an operator can approve the account with `npm run approve-supervisor -- coordinator@school.edu`. The command locates authorization files under `data/uploads/`.
 - To reset an account password, use `npm run reset-password -- user@school.edu` in a trusted interactive terminal. The password prompt is hidden and active sessions are revoked.
 - Coordinators see unassigned students and their assigned students. A coordinator must assign a student before viewing that student's reports, attendance, or documents.
+- Instructors can browse all reports from their assigned students; resolved reports no longer appear in the pending review queue.
+- Students can request a password reset from the sign-in page using their student ID and registered email. The assigned instructor receives an in-app notification, reviews the request, and can deny it or set a temporary password. The instructor must verify the student's identity and share the temporary password through a trusted channel outside the app. Students must change it at their next sign-in. Existing passwords cannot be viewed or recovered, and reset notifications are not sent by email.
 - Sessions use HTTP-only, same-site cookies and passwords are stored as scrypt hashes.
 
 ## Data and uploads
@@ -38,6 +45,6 @@ Student records are stored in SQLite. Uploaded PDFs, images, and short videos ar
 
 ## Deployment notes
 
-This is the first server-backed release; configure and test it in a trusted environment before using real student records. Production deployment still requires HTTPS, secure secret/host management, restricted server and database file permissions, encrypted backups, an email service for self-service account recovery/notifications, and an institutional process for verifying and approving coordinators. Password recovery currently requires an authorized operator.
+This is the first server-backed release; configure and test it in a trusted environment before using real student records. Production deployment still requires HTTPS, secure secret/host management, restricted server and database file permissions, encrypted backups, an email service for email-based notifications, and an institutional process for verifying and approving coordinators. Password reset requests currently require instructor review and out-of-app communication.
 
 The login background photo is credited to **Cyber Claw Publication**. The CICS and ZPPSU seals are in `assets/`.
